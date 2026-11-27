@@ -61,17 +61,14 @@ mod tests {
 
     #[test]
     fn a_posix_path_has_a_windows_name_and_back() {
-        let name = unc("FedoraLinux-44", "/home/jose/a b/c.txt").unwrap();
+        let name = unc("FedoraLinux-44", "/home/me/a b/c.txt").unwrap();
         assert_eq!(
             name,
-            "\\\\wsl.localhost\\FedoraLinux-44\\home\\jose\\a b\\c.txt"
+            "\\\\wsl.localhost\\FedoraLinux-44\\home\\me\\a b\\c.txt"
         );
         assert_eq!(
             posix_of(&name),
-            Some((
-                "FedoraLinux-44".to_owned(),
-                "/home/jose/a b/c.txt".to_owned()
-            ))
+            Some(("FedoraLinux-44".to_owned(), "/home/me/a b/c.txt".to_owned()))
         );
         assert_eq!(unc("D", "/").unwrap(), "\\\\wsl.localhost\\D");
         assert_eq!(

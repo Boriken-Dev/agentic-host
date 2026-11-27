@@ -14,7 +14,7 @@ use agentic_host_child::posix::refuse;
 #[derive(ToValue, FromValue, Schema, Debug, Clone, PartialEq, Eq)]
 #[map(crate = ::agentic_host::guatiao)]
 pub struct AdbSettings {
-    /// The device, as `adb devices` lists it (`emulator-5554`, `192.168.240.112:5555`). Absent: adb picks the only
+    /// The device, as `adb devices` lists it (`emulator-5554`, `192.0.2.7:5555`). Absent: adb picks the only
     /// device and refuses when there are several. Never a word that starts with `-`.
     pub serial: Option<String>,
     /// The adb program, found on the `PATH` when it has no directory. Default `adb`.
