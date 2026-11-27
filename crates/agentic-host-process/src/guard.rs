@@ -322,12 +322,13 @@ pub(crate) fn collect_ended(pid: i32) -> bool {
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use std::cell::Cell;
+    use core::cell::Cell;
+    use core::sync::atomic::{AtomicI32, Ordering};
+    use core::time::Duration;
     use std::os::fd::{AsRawFd, FromRawFd};
     use std::process::Command;
     use std::sync::Once;
-    use std::sync::atomic::{AtomicI32, Ordering};
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     use super::*;
     use crate::reap::{ended_guardians, sweep};
