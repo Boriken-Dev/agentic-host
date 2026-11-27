@@ -1,0 +1,91 @@
+[package]
+name = "agentic-host-bohio"
+description = "Bohío's providers on the agentic-host kinds: this machine, a machine over SSH, a serial console and a Bohío node, one feature each"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["agent", "bohio", "ssh", "exec", "guatiao"]
+categories = ["os", "network-programming"]
+exclude = [".*", "*.local.*"]
+# Its git dependencies are unpublished: released once they are.
+publish = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+# This machine's programs, files and terminals: Bohío's `native` sources. They live in the `bohio` host library, which
+# builds Bohío's link and node code as well (see README.md, "What each feature builds").
+native = ["dep:bohio"]
+# A machine reached over SSH: Bohío's `ssh` provider (programs, SFTP files, terminals).
+ssh = ["dep:bohio-provider-ssh"]
+# A serial console: Bohío's `serial` provider (a terminal).
+serial = ["dep:bohio-provider-serial"]
+# A machine reached through a Bohío node over its authenticated link, as an `environment`.
+node = [
+    "agentic-host/spawner",
+    "dep:bohio-client",
+    "dep:bohio-proto",
+    "dep:cabuya",
+    "dep:coqui-peer",
+    "dep:coqui-transport",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:tracing",
+]
+
+[dependencies]
+agentic-host.workspace = true
+bohio-api.workspace = true
+bohio = { workspace = true, optional = true }
+bohio-provider-ssh = { workspace = true, optional = true }
+bohio-provider-serial = { workspace = true, optional = true }
+bohio-client = { workspace = true, optional = true }
+bohio-proto = { workspace = true, optional = true }
+cabuya = { workspace = true, optional = true }
+coqui-peer = { workspace = true, optional = true }
+coqui-transport = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+agentic-host = { workspace = true, features = ["contract", "testing", "emulate", "spawner"] }
+bohio-api = { workspace = true, features = ["testing"] }
+# `Registry`, which the tests build the providers with as a host does.
+guatiao = { workspace = true, features = ["provider", "load"] }
+guatiao-serde = { workspace = true, features = ["json"] }
+serde_json.workspace = true
+tempfile.workspace = true
+# The engines of a node, served in this process over memory channels for the node's tests.
+bohio = { workspace = true }
+bohio-client.workspace = true
+bohio-proto.workspace = true
+cabuya.workspace = true
+coqui-transport.workspace = true
+
+# The workspace's lints without its `core`/`alloc` import rules: this crate runs on std (threads, sockets, a node's link).
+[lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unsafe_code = "forbid"
+
+[[test]]
+name = "native"
+required-features = ["native"]
+
+[[test]]
+name = "ssh"
+required-features = ["ssh"]
+
+[[test]]
+name = "serial"
+required-features = ["serial"]
+
+[[test]]
+name = "node"
+required-features = ["node"]
