@@ -1,0 +1,27 @@
+[package]
+name = "agentic-host-ssh-plugin"
+description = "The ssh provider of agentic-host as a library a host loads at run time"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["agent", "ssh", "plugin"]
+categories = ["network-programming"]
+exclude = [".*", "*.local.*"]
+# Its git dependencies are unpublished: released once they are.
+publish = false
+
+# Nothing links this crate: it is only the file a host maps.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+agentic-host.workspace = true
+agentic-host-ssh.workspace = true
+
+# Not the workspace's lints: the entry symbols `providers!` writes are `no_mangle`, which `unsafe_code = "forbid"` refuses.
+# This crate holds one macro call and no `unsafe` of its own.
+[lints.rust]
+missing_docs = "warn"

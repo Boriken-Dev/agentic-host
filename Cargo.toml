@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-local"]
+members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-local", "crates/agentic-host-ssh", "crates/agentic-host-ssh-plugin"]
 
 [workspace.package]
 version = "0.0.0-alpha.0"
@@ -15,12 +15,26 @@ guatiao = { git = "https://github.com/Boriken-Dev/guatiao", rev = "3163647ab70bc
 guatiao-serde = { git = "https://github.com/Boriken-Dev/guatiao", rev = "3163647ab70bc19bf24125d30e1dc1ee49b10f94", default-features = false }
 agentic-host = { path = "crates/agentic-host" }
 agentic-host-process = { path = "crates/agentic-host-process" }
+agentic-host-ssh = { path = "crates/agentic-host-ssh" }
+agentic-host-ssh-plugin = { path = "crates/agentic-host-ssh-plugin" }
 libc = "0.2"
 windows-sys = "0.61"
 rustix = { version = "1", default-features = false }
 cap-std = "4"
 cap-fs-ext = "4"
 tempfile = "3"
+# The SSH client of the `ssh` provider: pure Rust over ring (no C toolchain), the agent and key-file logins, known_hosts.
+russh = { version = "0.65", default-features = false, features = ["ring", "rsa"] }
+# The runtime the `ssh` provider drives russh with, one small pool for each source; the contract crate has none.
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "io-util", "sync", "time"] }
+# The SFTP client of the `ssh` provider's files: the raw session, so each request is the provider's own.
+russh-sftp = "4"
+# Diagnostics; the subscriber is the host program.
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+# The forwarding cookie of the `ssh` provider.
+getrandom = "0.4"
+# The display authority file lookup of X11 forwarding (`ssh` provider), without the connection features.
+x11rb = { version = "0.13", default-features = false }
 
 [workspace.lints.rust]
 missing_docs = "warn"
