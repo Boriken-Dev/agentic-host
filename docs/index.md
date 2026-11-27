@@ -23,6 +23,13 @@ A source says what it offers and what it lacks (`SourceInfo`), in words a host a
 lacks `kill_tree`, a files source over a shell lacks `confined`. The conformance suite (feature `contract`) runs a
 source and fails it when its behaviour and its description disagree, so a host can rely on the words.
 
+## Providers
+
+The providers [Bohío](https://github.com/Boriken-Dev/bohio) already has are offered by `agentic-host-bohio`, one feature
+each, from Bohío's own code: this machine (`native`), a machine over SSH (`ssh`), a serial console (`serial`) and a
+machine served by a Bohío node (`node`, an `environment`). Bohío depends on nothing of agentic-host; its kinds and the
+host kinds have the same tables, so the bridge only converts.
+
 ## Paths
 
 An environment's paths follow its own system, whatever the host runs on: `agentic_host::path::Rules` reads POSIX paths,

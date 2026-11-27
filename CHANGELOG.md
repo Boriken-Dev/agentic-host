@@ -37,10 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   spawner over any exec source, with an optional terminal source and private directory) and `testing` (an in-memory
   terminal).
 - `agentic-host-process`: a program's process tree, ended whole (process groups on Unix, Job Objects on Windows).
-- `agentic-host-local`: the exec and files sources of the machine the host runs on.
-- `agentic-host-ssh` (and `agentic-host-ssh-plugin`, the same provider as a library): a machine reached over SSH as one
-  source of `host_terminal`, `host_exec` and `host_files`, over the pure-Rust `russh` client or the system's `ssh`;
-  SFTP files; the agent, key files and passwords held by reference; strict, trust-on-first-use or pinned host keys;
-  X11 forwarding. `Connection` is the same connection as a library: a command's output, the host's system
-  (`uname -sm`), a channel to a unix socket, reverse forwards that survive a reconnect, and the key trusted at first
-  contact. A host name that starts with `-` is refused.
+- `agentic-host-bohio`: Bohío's providers on the host kinds, one feature each, from Bohío's own code by git revision:
+  `native` (this machine: programs in a tree that is always ended, confined files, a pseudo-terminal), `ssh` (programs,
+  SFTP files and terminals over russh or the system's `ssh`), `serial` (a console on a serial line) and `node` (a machine
+  served by a Bohío node, as an `environment` with a spawner, over its authenticated link). `ExecBridge`, `FilesBridge`
+  and `TerminalBridge` turn any Bohío exec, files or terminal source into the host kind. A test holds the `bohio_*` and
+  `host_*` table hashes, model schemas and shared words equal.

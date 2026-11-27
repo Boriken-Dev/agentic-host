@@ -19,15 +19,16 @@ implements them as a [guatiao](https://github.com/Boriken-Dev/guatiao) plugin in
 - **The kinds** (`agentic-host`): `host_exec`, `host_files`, `host_terminal`, the `environment` an agent works in and the
   `process_spawner` a harness starts through, with path rules by the system named and a conformance suite.
 - **Process trees** (`agentic-host-process`): a program and everything it started, ended whole.
-- **This machine** (`agentic-host-local`): the exec and files sources of the machine the host runs on.
-- **Another machine over SSH** (`agentic-host-ssh`): its terminal, programs and SFTP files, with strict, trust-on-first-use or pinned host keys.
+- **Bohío's providers** (`agentic-host-bohio`, one feature each): this machine (`native`), another machine over SSH
+  (`ssh`: programs, SFTP files, terminals), a serial console (`serial`) and a machine served by a Bohío node (`node`, an
+  `environment`), all from [Bohío](https://github.com/Boriken-Dev/bohio)'s own code.
 
 ## Installation
 
 ```toml
 [dependencies]
 agentic-host = { git = "https://github.com/Boriken-Dev/agentic-host" }
-agentic-host-local = { git = "https://github.com/Boriken-Dev/agentic-host" }
+agentic-host-bohio = { git = "https://github.com/Boriken-Dev/agentic-host", features = ["native"] }
 ```
 
 Each crate's README lists its features.
@@ -35,7 +36,7 @@ Each crate's README lists its features.
 ## Quick start
 
 See [`crates/agentic-host/README.md`](https://github.com/Boriken-Dev/agentic-host/blob/main/crates/agentic-host/README.md)
-for the contract and [`crates/agentic-host-local/README.md`](https://github.com/Boriken-Dev/agentic-host/blob/main/crates/agentic-host-local/README.md)
+for the contract and [`crates/agentic-host-bohio/README.md`](https://github.com/Boriken-Dev/agentic-host/blob/main/crates/agentic-host-bohio/README.md)
 for a provider.
 
 ## API overview
@@ -44,8 +45,7 @@ for a provider.
 | --- | --- |
 | [`agentic-host`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host) | the kinds, models, vocabularies, path rules and the conformance suite |
 | [`agentic-host-process`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-process) | process trees ended whole, with no dependency on the kinds |
-| [`agentic-host-local`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-local) | the local exec and files providers |
-| [`agentic-host-ssh`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-ssh) | the `ssh` provider (terminal, exec, files) and its `Connection` |
+| [`agentic-host-bohio`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-bohio) | Bohío's providers on the host kinds: `native`, `ssh`, `serial`, `node` |
 
 ## Development
 
