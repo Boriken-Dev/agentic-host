@@ -1,0 +1,28 @@
+[package]
+name = "agentic-host-child"
+description = "A program started on this machine as a host_exec process or a host_terminal session, for the providers that drive a command-line client (adb, docker, wsl.exe)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["agent", "exec", "process", "guatiao"]
+categories = ["os"]
+exclude = [".*", "*.local.*"]
+# Its git dependencies are unpublished: released once they are.
+publish = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+agentic-host = { workspace = true, features = ["emulate"] }
+agentic-host-process.workspace = true
+
+# The workspace's lints without its `core`/`alloc` import rules: this crate runs on std (threads, pipes).
+[lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unsafe_code = "forbid"

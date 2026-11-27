@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-bohio"]
+members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-bohio", "crates/agentic-host-child"]
 
 [workspace.package]
 version = "0.0.0-alpha.0"
@@ -15,6 +15,7 @@ guatiao = { git = "https://github.com/Boriken-Dev/guatiao", rev = "3163647ab70bc
 guatiao-serde = { git = "https://github.com/Boriken-Dev/guatiao", rev = "3163647ab70bc19bf24125d30e1dc1ee49b10f94", default-features = false }
 agentic-host = { path = "crates/agentic-host" }
 agentic-host-process = { path = "crates/agentic-host-process" }
+agentic-host-child = { path = "crates/agentic-host-child" }
 agentic-host-bohio = { path = "crates/agentic-host-bohio" }
 libc = "0.2"
 windows-sys = "0.61"
