@@ -20,6 +20,7 @@ implements them as a [guatiao](https://github.com/Boriken-Dev/guatiao) plugin in
   `process_spawner` a harness starts through, with path rules by the system named and a conformance suite.
 - **Process trees** (`agentic-host-process`): a program and everything it started, ended whole.
 - **This machine** (`agentic-host-local`): the exec and files sources of the machine the host runs on.
+- **Another machine over SSH** (`agentic-host-ssh`): its terminal, programs and SFTP files, with strict, trust-on-first-use or pinned host keys.
 
 ## Installation
 
@@ -44,6 +45,7 @@ for a provider.
 | [`agentic-host`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host) | the kinds, models, vocabularies, path rules and the conformance suite |
 | [`agentic-host-process`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-process) | process trees ended whole, with no dependency on the kinds |
 | [`agentic-host-local`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-local) | the local exec and files providers |
+| [`agentic-host-ssh`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-ssh) | the `ssh` provider (terminal, exec, files) and its `Connection` |
 
 ## Development
 

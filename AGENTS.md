@@ -5,6 +5,8 @@
 | [`crates/agentic-host/AGENTS.md`](crates/agentic-host/AGENTS.md) | the kinds, models, vocabularies, paths and the feature modules |
 | [`crates/agentic-host-process/AGENTS.md`](crates/agentic-host-process/AGENTS.md) | process trees |
 | [`crates/agentic-host-local/AGENTS.md`](crates/agentic-host-local/AGENTS.md) | the local providers |
+| [`crates/agentic-host-ssh/AGENTS.md`](crates/agentic-host-ssh/AGENTS.md) | the `ssh` provider and `Connection`, its settings and gotchas |
+| [`crates/agentic-host-ssh-plugin/AGENTS.md`](crates/agentic-host-ssh-plugin/AGENTS.md) | the `ssh` provider as a library a host maps |
 
 ## Layout
 
@@ -13,6 +15,8 @@
 | `crates/agentic-host/` | the contract: guatiao kinds and models, `path`, and the `contract`, `emulate`, `spawner`, `testing` features; `agentic-host.kinds.json` |
 | `crates/agentic-host-process/` | ending a process tree whole; depends on no crate of the family |
 | `crates/agentic-host-local/` | exec and files of the machine the host runs on, as guatiao providers |
+| `crates/agentic-host-ssh/` | terminal, exec and files of a machine reached over SSH (russh or the system's `ssh`, SFTP), and `Connection` as a library |
+| `crates/agentic-host-ssh-plugin/` | the `ssh` provider as a `cdylib` |
 | `docs/`, `mkdocs.yml` | the narrative site; the Rust reference is published under `/rust/` |
 
 ## Commands
