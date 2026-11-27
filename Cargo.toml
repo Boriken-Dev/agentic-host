@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-local", "crates/agentic-host-ssh", "crates/agentic-host-ssh-plugin", "crates/agentic-host-bohio"]
+members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-bohio"]
 
 [workspace.package]
 version = "0.0.0-alpha.0"
@@ -10,33 +10,15 @@ license = "MPL-2.0"
 repository = "https://github.com/Boriken-Dev/agentic-host"
 
 [workspace.dependencies]
-# The kinds are guatiao kinds; every crate of the family names one guatiao revision.
+# The kinds are guatiao kinds; every crate of the family names one guatiao revision, the one Bohío names too.
 guatiao = { git = "https://github.com/Boriken-Dev/guatiao", rev = "3163647ab70bc19bf24125d30e1dc1ee49b10f94", default-features = false }
 guatiao-serde = { git = "https://github.com/Boriken-Dev/guatiao", rev = "3163647ab70bc19bf24125d30e1dc1ee49b10f94", default-features = false }
 agentic-host = { path = "crates/agentic-host" }
 agentic-host-process = { path = "crates/agentic-host-process" }
-agentic-host-ssh = { path = "crates/agentic-host-ssh" }
 agentic-host-bohio = { path = "crates/agentic-host-bohio" }
-agentic-host-ssh-plugin = { path = "crates/agentic-host-ssh-plugin" }
 libc = "0.2"
 windows-sys = "0.61"
-rustix = { version = "1", default-features = false }
-cap-std = "4"
-cap-fs-ext = "4"
 tempfile = "3"
-# The SSH client of the `ssh` provider: pure Rust over ring (no C toolchain), the agent and key-file logins, known_hosts.
-russh = { version = "0.65", default-features = false, features = ["ring", "rsa"] }
-# The runtime the `ssh` provider drives russh with, one small pool for each source; the contract crate has none.
-tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "io-util", "sync", "time"] }
-# The SFTP client of the `ssh` provider's files: the raw session, so each request is the provider's own.
-russh-sftp = "4"
-# Diagnostics; the subscriber is the host program.
-tracing = { version = "0.1", default-features = false, features = ["std"] }
-# The forwarding cookie of the `ssh` provider.
-getrandom = "0.4"
-# The display authority file lookup of X11 forwarding (`ssh` provider), without the connection features.
-x11rb = { version = "0.13", default-features = false }
-
 # Bohío's providers and its client, which `agentic-host-bohio` offers on the host kinds; one revision for every crate of it.
 bohio = { git = "https://github.com/Boriken-Dev/bohio", rev = "04ab015f4d0d74cdb7e2e74ad7ab2c359105fb1e", default-features = false }
 bohio-api = { git = "https://github.com/Boriken-Dev/bohio", rev = "04ab015f4d0d74cdb7e2e74ad7ab2c359105fb1e" }
@@ -50,6 +32,8 @@ coqui-peer = { git = "https://github.com/Boriken-Dev/coqui-peer", rev = "984db3d
 coqui-transport = { git = "https://github.com/Boriken-Dev/coqui-transport", rev = "2601da58de9cac8f635060e4746864e9b238c6c5", default-features = false, features = ["process"] }
 serde = { version = "1", default-features = false, features = ["derive", "std"] }
 serde_json = "1"
+# Diagnostics; the subscriber is the host program.
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 
 # Bohío builds its crates.io dependents against this coqui-peer; a patch is the workspace's own, so it is repeated here.
 [patch.crates-io]
