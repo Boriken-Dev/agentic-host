@@ -1,0 +1,17 @@
+site_name: agentic-host
+site_description: One contract for where an agent's work runs
+site_url: https://boriken-dev.github.io/agentic-host/
+repo_url: https://github.com/Boriken-Dev/agentic-host
+repo_name: Boriken-Dev/agentic-host
+edit_uri: edit/main/docs/
+
+docs_dir: docs
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+
+nav:
+  - Home: index.md
