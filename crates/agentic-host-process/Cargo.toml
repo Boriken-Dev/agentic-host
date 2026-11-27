@@ -1,0 +1,40 @@
+[package]
+name = "agentic-host-process"
+description = "A program's process tree, ended whole and ended with its host: process groups and a guardian on Unix, Job Objects on Windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["process", "kill", "job-object", "process-group", "agent"]
+categories = ["os"]
+exclude = [".*", "*.local.*"]
+publish = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+# The workspace table forbids `unsafe`, which no module can lift: this crate denies it at the root and allows it
+# in the files `tests/unsafe_files.rs` lists.
+[lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unsafe_code = "deny"
+
+[lints.clippy]
+std_instead_of_core = "warn"
+std_instead_of_alloc = "warn"
+alloc_instead_of_core = "warn"
