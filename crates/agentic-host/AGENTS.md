@@ -19,7 +19,7 @@ Imports: the root re-exports the source traits (`ExecSource`, `FilesSource`, `Te
 (`Process`, `Directory`, `File`, `DirReader`, `Terminal`), `Environment`, `EnvironmentInfo`, `ProcessSpawner`,
 `SpawnedProcess`, `SpawnSpec`, `SpawnerInfo`, the models, and `unsupported(msg)` / `unavailable(msg)` (the two
 `ProviderError`s a provider answers most). Modules: `exec`, `files`, `terminal`, `environment`, `spawner`, `model`,
-`vocab`, `path`, and the feature modules above.
+`vocab`, `path`, `interval`, and the feature modules above.
 
 ## Kinds
 
@@ -169,6 +169,10 @@ returns it), never a struct literal. Fields stay public for reading.
 
 `exec::READ_NONE` (0) and `exec::READ_ENDED` (-1) name an exec read's answers; `exec::ReadCount::{Bytes(n), Nothing, Ended,
 LinkDown}` (`#[non_exhaustive]`) reads either kind's count (`of_exec`, `of_spawned`) and writes it back (`to_exec`, `to_spawned`).
+
+`Interval(pub Duration)` (`agentic_host::Interval`, module `interval`): the type of a provider setting that is a length of time, a number of
+seconds (`5`) or text with a unit (`500ms`, `30s`, `5m`, `1h`); `Interval::parse`, `.text()`, `.get()`, `from_secs`, `from_millis`,
+`zero_refused(key)` (the refusal for a zero where one above zero is needed). A guatiao `ToValue`, `FromValue` and `Schema` (a string).
 
 ## Vocabularies (`agentic_host::vocab`)
 

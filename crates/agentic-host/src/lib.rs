@@ -22,6 +22,7 @@ pub mod exec;
 #[cfg_attr(docsrs, doc(cfg(feature = "spawner")))]
 pub mod exec_spawner;
 pub mod files;
+pub mod interval;
 pub mod model;
 pub mod path;
 pub mod spawner;
@@ -34,6 +35,7 @@ pub mod vocab;
 pub use environment::{Environment, EnvironmentInfo};
 pub use exec::{ExecSource, Process};
 pub use files::{DirReader, Directory, File, FilesSource};
+pub use interval::Interval;
 pub use model::{
     Delivery, DirEntryModel, EnvVar, ExecStart, FileStat, OpenModel, ProgramSpec, SourceInfo,
     TerminalExit, TerminalOpen, TimeModel, VfsStat,

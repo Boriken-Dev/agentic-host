@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `agentic_host::Interval`: the type of a provider setting that is a length of time (`5`, `500ms`, `30s`, `5m`, `1h`), read
+  one way by every provider.
 - `agentic-host`: the guatiao kinds of where an agent's work runs. `host_exec` (`ExecSource`, `Process`: programs with
   streamed standard input, output and error, exit status, signals and tree kill), `host_files` (`FilesSource`,
   `Directory`, `File`, `DirReader`: directory handles, positional reads and writes, stat, rename, links, modes) and
