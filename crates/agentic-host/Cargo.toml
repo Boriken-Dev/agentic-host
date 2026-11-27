@@ -1,0 +1,42 @@
+[package]
+name = "agentic-host"
+description = "Where an agent's work runs: the host_exec, host_files and host_terminal kinds, the environment and process spawner kinds, path rules and a conformance suite, as guatiao kinds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["agent", "exec", "files", "plugins", "guatiao"]
+categories = ["os", "filesystem"]
+exclude = [".*", "*.local.*"]
+# Its git dependencies are unpublished: released once they are.
+publish = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+# The conformance suite every provider of the kinds passes (`agentic_host::contract`).
+contract = []
+# Files over any exec source, through a POSIX shell (`agentic_host::emulate`).
+emulate = []
+# A process spawner over any exec source (`agentic_host::exec_spawner`).
+spawner = []
+# In-memory sources for tests (`agentic_host::testing`).
+testing = []
+
+[dependencies]
+guatiao = { workspace = true, features = ["provider"] }
+
+[dev-dependencies]
+guatiao = { workspace = true, features = ["provider", "load"] }
+guatiao-serde = { workspace = true, features = ["json"] }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "contract"
+required-features = ["contract", "testing"]
