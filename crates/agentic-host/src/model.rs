@@ -264,6 +264,10 @@ impl TerminalOpen {
     }
 }
 
+/// The `signal` of an exit that a signal ended and the source could not name: a machine reached over SSH reports a
+/// signal OpenSSH has no name for (`BUS`, `SYS`, `TRAP`, `XCPU`) without saying which.
+pub const UNNAMED_SIGNAL: i64 = -1;
+
 /// How a terminal's program, or a process, ended.
 #[derive(ToValue, FromValue, Schema, Debug, Clone, Default, PartialEq, Eq)]
 #[map(crate = ::guatiao)]
@@ -271,7 +275,8 @@ impl TerminalOpen {
 pub struct TerminalExit {
     /// The exit code, when the source knows one.
     pub code: Option<i64>,
-    /// The signal number that ended it, when one did.
+    /// The signal number that ended it, when one did: the numbering of the machine the program ran on, or
+    /// [`UNNAMED_SIGNAL`] when the source knows a signal ended it and not which.
     pub signal: Option<i64>,
 }
 

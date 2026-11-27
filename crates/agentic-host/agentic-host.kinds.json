@@ -1278,7 +1278,7 @@
           ],
           "minimum": -9223372036854775808,
           "maximum": 9223372036854775807,
-          "description": "The signal number that ended it, when one did."
+          "description": "The signal number that ended it, when one did: the numbering of the machine the program ran on, or [`UNNAMED_SIGNAL`] when the source knows a signal ended it and not which."
         }
       },
       "additionalProperties": false

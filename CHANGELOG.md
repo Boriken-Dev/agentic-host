@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `model::UNNAMED_SIGNAL` (-1): the `signal` of an exit a signal ended and the source cannot name.
 
 - `agentic_host::Interval`: the type of a provider setting that is a length of time (`5`, `500ms`, `30s`, `5m`, `1h`), read
   one way by every provider.

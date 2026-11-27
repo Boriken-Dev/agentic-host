@@ -156,7 +156,7 @@ returns it), never a struct literal. Fields stay public for reading.
 - `TerminalOpen { program, cwd, clear_env, env, path, on_host_death, cols, rows }`: `Default` (80x24, no program), then `program`,
   `cwd`, `clear_env`, `env`, `path`, `on_host_death`, `size(cols, rows)`. `ProgramSpec { kind, argv, listed }`:
   `ProgramSpec::argv(words)`, `.shell(kind)`, `.listed(bool)`; `Debug` counts `argv`.
-- `TerminalExit { code, signal }` (`new(code, signal)`, `Default`); `Delivery { delivered, ended, message }`
+- `TerminalExit { code, signal }` (`new(code, signal)`, `Default`; `signal` may be `model::UNNAMED_SIGNAL`, -1: a signal ended it and the source cannot say which); `Delivery { delivered, ended, message }`
   (`new(delivered, ended, message)`).
 - `FileStat { kind, size, modified, accessed, created, mode, readonly, attributes, device, inode, links, owner }`:
   `FileStat::new(kind, size)`, then `modified`, `accessed`, `created`, `mode`, `readonly`, `attributes`, `identity(device, inode)`,
