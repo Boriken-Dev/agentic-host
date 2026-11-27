@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-bohio", "crates/agentic-host-child", "crates/agentic-host-adb", "crates/agentic-host-container"]
+members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-bohio", "crates/agentic-host-child", "crates/agentic-host-adb", "crates/agentic-host-container", "crates/agentic-host-qemu"]
 
 [workspace.package]
 version = "0.0.0-alpha.0"
@@ -18,6 +18,7 @@ agentic-host-process = { path = "crates/agentic-host-process" }
 agentic-host-child = { path = "crates/agentic-host-child" }
 agentic-host-adb = { path = "crates/agentic-host-adb" }
 agentic-host-container = { path = "crates/agentic-host-container" }
+agentic-host-qemu = { path = "crates/agentic-host-qemu" }
 agentic-host-bohio = { path = "crates/agentic-host-bohio" }
 libc = "0.2"
 windows-sys = "0.61"
@@ -35,6 +36,7 @@ coqui-peer = { git = "https://github.com/Boriken-Dev/coqui-peer", rev = "984db3d
 coqui-transport = { git = "https://github.com/Boriken-Dev/coqui-transport", rev = "2601da58de9cac8f635060e4746864e9b238c6c5", default-features = false, features = ["process"] }
 serde = { version = "1", default-features = false, features = ["derive", "std"] }
 serde_json = "1"
+data-encoding = "2"
 # Diagnostics; the subscriber is the host program.
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 

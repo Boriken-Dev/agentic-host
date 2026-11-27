@@ -1,0 +1,35 @@
+[package]
+name = "agentic-host-qemu"
+description = "A QEMU guest reached through its guest agent (qemu-ga), as host_exec and host_files sources"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["agent", "qemu", "virtual-machine", "exec", "guatiao"]
+categories = ["os"]
+exclude = [".*", "*.local.*"]
+# Its git dependencies are unpublished: released once they are.
+publish = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+agentic-host = { workspace = true, features = ["emulate"] }
+agentic-host-child.workspace = true
+serde_json.workspace = true
+data-encoding.workspace = true
+
+[dev-dependencies]
+agentic-host = { workspace = true, features = ["contract", "emulate", "spawner"] }
+guatiao = { workspace = true, features = ["provider", "load"] }
+tempfile.workspace = true
+
+# The workspace's lints without its `core`/`alloc` import rules: this crate runs on std (threads, pipes).
+[lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unsafe_code = "forbid"
