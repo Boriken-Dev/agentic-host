@@ -161,7 +161,8 @@ LogLevel ERROR
 {extra_config}
 CONFIG
 setsid nohup {sshd} -D -f {dir}/sshd_config -E {dir}/log > /dev/null 2>&1 < /dev/null &
-sleep 1
+# Under a full parallel run the server can take more than a second to write its pid file.
+for i in $(seq 1 50); do test -s {dir}/pid && break; sleep 0.2; done
 test -s {dir}/pid
 echo started
 "#
