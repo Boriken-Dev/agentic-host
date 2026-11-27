@@ -25,7 +25,7 @@ use agentic_host::exec::{STDERR, STDOUT};
 use agentic_host::files::{failure, word};
 use agentic_host::guatiao::Status;
 use agentic_host::guatiao::library::{Object, ProviderError};
-use agentic_host::model::{Delivery, EnvVar, ExecStart, SourceInfo, TerminalExit};
+use agentic_host::model::{Delivery, ExecStart, SourceInfo, TerminalExit};
 use agentic_host::{ExecSource, Process, unavailable, vocab};
 use agentic_host_process::{OnHostDeath, Signal};
 
@@ -128,8 +128,14 @@ fn env_of(request: &ExecStart) -> Env {
         changes: request
             .env
             .iter()
-            .map(|EnvVar { name, value }| {
-                (OsString::from(name), value.as_deref().map(OsString::from))
+            .map(|change| {
+                (
+                    OsString::from(&change.name),
+                    change
+                        .value
+                        .as_ref()
+                        .map(|value| OsString::from(value.expose())),
+                )
             })
             .collect(),
     }
@@ -327,10 +333,7 @@ struct Running {
 }
 
 fn exit_of(exit: ProcessExit) -> TerminalExit {
-    TerminalExit {
-        code: exit.code.map(i64::from),
-        signal: exit.signal.map(i64::from),
-    }
+    TerminalExit::new(exit.code.map(i64::from), exit.signal.map(i64::from))
 }
 
 impl Process for Running {

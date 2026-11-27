@@ -231,27 +231,15 @@ fn poll_exit(id: u32) -> io::Result<Option<ProcessExit>> {
 }
 
 fn delivered() -> Delivery {
-    Delivery {
-        delivered: true,
-        ended: false,
-        message: None,
-    }
+    Delivery::new(true, false, None)
 }
 
 fn refused(reason: &str) -> Delivery {
-    Delivery {
-        delivered: false,
-        ended: false,
-        message: Some(reason.to_owned()),
-    }
+    Delivery::new(false, false, Some(reason))
 }
 
 fn tree_ended(note: Option<&str>) -> Delivery {
-    Delivery {
-        delivered: true,
-        ended: true,
-        message: note.map(str::to_owned),
-    }
+    Delivery::new(true, true, note)
 }
 
 impl Control {

@@ -44,6 +44,11 @@ impl Environment for Here {
     fn describe(&self) -> Result<EnvironmentInfo, ProviderError> {
         let mut info = EnvironmentInfo::new("here", std::env::consts::OS, std::env::consts::ARCH);
         info.local = true;
+        info.spawner = Some(agentic_host::SpawnerInfo::new(
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            true,
+        ));
         info.exec = Some(ExecSource::describe(&*self.local)?);
         info.files = Some(FilesSource::describe(&*self.local)?);
         Ok(info)
@@ -71,11 +76,10 @@ impl Environment for Here {
 }
 
 fn printing() -> ExecStart {
-    ExecStart {
-        shell: Some(if cfg!(windows) { "cmd" } else { "sh" }.to_owned()),
-        script: Some("echo agentic-host".to_owned()),
-        ..ExecStart::default()
-    }
+    ExecStart::script(
+        if cfg!(windows) { "cmd" } else { "sh" },
+        "echo agentic-host",
+    )
 }
 
 #[test]
@@ -181,4 +185,59 @@ fn the_spawner_keeps_files_in_its_private_directory_and_nowhere_else() {
         .remove_file("login/token.json")
         .expect("removing what is gone is no error");
     assert!(!state.path().join("login").join("token.json").exists());
+}
+
+#[test]
+fn the_file_helpers_make_parents_replace_in_one_step_and_list_by_name() {
+    use agentic_host::files::{self, WriteOptions};
+
+    let root = tempfile::tempdir().expect("a directory");
+    let local = Local::try_from(LocalSettings::default()).expect("the default settings work");
+    let dir =
+        FilesSource::open_dir(&local, &root.path().to_string_lossy()).expect("the root opens");
+    files::write_replacing(&*dir, "a/b/c.txt", b"first", WriteOptions::default())
+        .expect("written with its parents");
+    files::write_replacing(&*dir, "a/b/c.txt", b"second", WriteOptions::default())
+        .expect("replaced");
+    assert_eq!(
+        files::read_to_end(&*dir, "a/b/c.txt", 64).expect("read"),
+        b"second"
+    );
+    assert!(
+        files::read_to_end(&*dir, "a/b/c.txt", 3)
+            .map(drop)
+            .is_err_and(|error| files::failure_kind(&error) == Some(files::word::INVALID)),
+        "a file longer than the most asked is refused"
+    );
+    assert!(
+        files::write_replacing(
+            &*dir,
+            "x/y.txt",
+            b"z",
+            WriteOptions::default().parents(false)
+        )
+        .is_err(),
+        "without parents a missing directory is a failure"
+    );
+    files::write_replacing(
+        &*dir,
+        "a/in-place.txt",
+        b"z",
+        WriteOptions::default().atomic(false),
+    )
+    .expect("in place");
+    for name in ["zeta", "alpha", "Mid"] {
+        files::write_replacing(&*dir, &format!("a/{name}"), b"", WriteOptions::default())
+            .expect("written");
+    }
+    let names: Vec<String> = files::list(&*dir, "a", 2)
+        .expect("listed")
+        .into_iter()
+        .map(|entry| entry.name)
+        .collect();
+    assert_eq!(
+        names,
+        ["Mid", "alpha", "b", "in-place.txt", "zeta"],
+        "sorted by name, no temporary name left"
+    );
 }

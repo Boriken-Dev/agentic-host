@@ -45,22 +45,16 @@ fn dot(relative: &str) -> &Path {
 
 fn stamp(time: cap_std::time::SystemTime) -> TimeModel {
     match time.into_std().duration_since(UNIX_EPOCH) {
-        Ok(after) => TimeModel {
-            secs: i64::try_from(after.as_secs()).unwrap_or(i64::MAX),
-            nanos: after.subsec_nanos(),
-        },
+        Ok(after) => TimeModel::new(
+            i64::try_from(after.as_secs()).unwrap_or(i64::MAX),
+            after.subsec_nanos(),
+        ),
         Err(error) => {
             let before = error.duration();
             let whole = i64::try_from(before.as_secs()).unwrap_or(i64::MAX);
             match before.subsec_nanos() {
-                0 => TimeModel {
-                    secs: -whole,
-                    nanos: 0,
-                },
-                nanos => TimeModel {
-                    secs: -whole - 1,
-                    nanos: 1_000_000_000 - nanos,
-                },
+                0 => TimeModel::new(-whole, 0),
+                nanos => TimeModel::new(-whole - 1, 1_000_000_000 - nanos),
             }
         }
     }
@@ -129,20 +123,16 @@ pub(crate) fn stat_of(meta: &cap_std::fs::Metadata, by_handle: bool) -> FileStat
     let owner = None::<u64>;
     #[cfg(unix)]
     let _ = by_handle;
-    FileStat {
-        kind: kind.to_owned(),
-        size: meta.len(),
-        modified: meta.modified().ok().map(stamp),
-        accessed: meta.accessed().ok().map(stamp),
-        created: meta.created().ok().map(stamp),
-        mode,
-        readonly: permissions.readonly(),
-        attributes,
-        device,
-        inode,
-        links,
-        owner,
-    }
+    FileStat::new(kind, meta.len())
+        .modified(meta.modified().ok().map(stamp))
+        .accessed(meta.accessed().ok().map(stamp))
+        .created(meta.created().ok().map(stamp))
+        .mode(mode)
+        .readonly(permissions.readonly())
+        .attributes(attributes)
+        .identity(device, inode)
+        .links(links)
+        .owner(owner)
 }
 
 impl FilesSource for Local {
@@ -524,16 +514,8 @@ impl DirReader for Reader {
             let Ok(entry) = entry else { continue };
             let name = entry.file_name();
             entries.push(match name.into_string() {
-                Ok(name) => DirEntryModel {
-                    name,
-                    stat: None,
-                    unnamed: false,
-                },
-                Err(name) => DirEntryModel {
-                    name: name.to_string_lossy().into_owned(),
-                    stat: None,
-                    unnamed: true,
-                },
+                Ok(name) => DirEntryModel::new(name, None),
+                Err(name) => DirEntryModel::unnamed(name.to_string_lossy().into_owned(), None),
             });
         }
         Ok(entries)

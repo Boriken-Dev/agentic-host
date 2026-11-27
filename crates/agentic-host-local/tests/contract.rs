@@ -45,11 +45,7 @@ fn files_source() -> Instance<dyn FilesSource> {
 
 /// A request for a script of the host's own shell.
 fn script(text: &str) -> ExecStart {
-    ExecStart {
-        shell: Some(if cfg!(windows) { "cmd" } else { "sh" }.to_owned()),
-        script: Some(text.to_owned()),
-        ..ExecStart::default()
-    }
+    ExecStart::script(if cfg!(windows) { "cmd" } else { "sh" }, text)
 }
 
 /// Everything the program writes to standard output, and how it ended, within ten seconds.
@@ -195,19 +191,15 @@ fn the_environment_changes_apply_in_order() {
     } else {
         "echo [${A-unset}]"
     };
-    let set = |value: Option<&str>| EnvVar {
-        name: "A".to_owned(),
-        value: value.map(str::to_owned),
+    let set = |value: Option<&str>| {
+        value.map_or_else(|| EnvVar::remove("A"), |value| EnvVar::set("A", value))
     };
     for (changes, expected) in [
         (vec![set(Some("1")), set(None)], None),
         (vec![set(None), set(Some("2"))], Some("2")),
     ] {
         let process = source
-            .start(ExecStart {
-                env: changes,
-                ..script(print)
-            })
+            .start(changes.into_iter().fold(script(print), ExecStart::env))
             .expect("the program starts");
         let (text, _) = run(&*process);
         let text = text.trim();
@@ -227,11 +219,7 @@ fn standard_input_reaches_the_program() {
         vec!["cat".to_owned()]
     };
     let process = source
-        .start(ExecStart {
-            argv,
-            stdin: true,
-            ..ExecStart::default()
-        })
+        .start(ExecStart::argv(argv).stdin(true))
         .expect("the program starts");
     assert_eq!(process.write(b"hello\r\n").expect("input is taken"), 7);
     process.close_input().expect("input closes");
@@ -329,32 +317,24 @@ fn a_program_that_does_not_exist_and_a_directory_that_does_not_exist_are_not_fou
     use agentic_host::guatiao::Status;
     let source = exec_source();
     let error = source
-        .start(ExecStart {
-            argv: vec!["agentic-host-local-no-such-program".to_owned()],
-            ..ExecStart::default()
-        })
+        .start(ExecStart::argv(["agentic-host-local-no-such-program"]))
         .map(drop)
         .expect_err("no such program");
     assert_eq!(error.status, Status::GUATIAO_ERR_NOT_FOUND);
     let error = source
-        .start(ExecStart {
-            cwd: Some(
+        .start(
+            script("echo x").cwd(
                 std::env::temp_dir()
                     .join("agentic-host-local-no-such-directory")
                     .to_string_lossy()
                     .into_owned(),
             ),
-            ..script("echo x")
-        })
+        )
         .map(drop)
         .expect_err("no such directory");
     assert_eq!(error.status, Status::GUATIAO_ERR_NOT_FOUND);
     let error = source
-        .start(ExecStart {
-            shell: Some("no-such-shell".to_owned()),
-            script: Some("x".to_owned()),
-            ..ExecStart::default()
-        })
+        .start(ExecStart::script("no-such-shell", "x"))
         .map(drop)
         .expect_err("no such shell kind");
     assert_eq!(error.status, Status::GUATIAO_ERR_BAD_VALUE);
