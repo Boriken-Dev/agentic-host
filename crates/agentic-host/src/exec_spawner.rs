@@ -144,23 +144,15 @@ impl ExecSpawner {
     }
 }
 
+/// The spec's environment as exec changes. Each value is copied straight into a [`guatiao::Secret`], so the copy is
+/// wiped when the request that carries it is dropped.
 fn env_of(spec: &SpawnSpec) -> Vec<EnvVar> {
-    let mut env: Vec<EnvVar> = spec
-        .remove_environment
-        .iter()
-        .map(|name| EnvVar {
-            name: name.clone(),
-            value: None,
-        })
-        .collect();
+    let mut env: Vec<EnvVar> = spec.remove_environment.iter().map(EnvVar::remove).collect();
     env.extend(
         spec.environment
             .expose()
             .iter()
-            .map(|(name, value)| EnvVar {
-                name: name.clone(),
-                value: Some(value.clone()),
-            }),
+            .map(|(name, value)| EnvVar::set(name.clone(), value.clone())),
     );
     env
 }
@@ -174,11 +166,7 @@ fn exit_of(exit: Option<TerminalExit>) -> ProcessExit {
 /// A read in the spawner kind's words: an exec read's `0` (nothing in time) is [`READ_TIMED_OUT`], its `-1` (ended)
 /// is `0`.
 fn spawner_count(count: i64) -> i64 {
-    match count {
-        0 => READ_TIMED_OUT,
-        -1 => 0,
-        more => more,
-    }
+    crate::exec::ReadCount::of_exec(count).to_spawned()
 }
 
 impl ProcessSpawner for ExecSpawner {

@@ -18,6 +18,72 @@ pub const STDOUT: u8 = 1;
 /// The `stream` argument of [`Process::read`] that reads standard error.
 pub const STDERR: u8 = 2;
 
+/// [`Process::read`] answers this when nothing came within the wait.
+pub const READ_NONE: i64 = 0;
+/// [`Process::read`] answers this when the stream has ended and nothing more will come.
+pub const READ_ENDED: i64 = -1;
+
+/// What a read's count means, in either process kind: the exec kind ([`Process::read`]: `0` nothing yet, `-1`
+/// ended) and the spawner kind ([`crate::SpawnedProcess::read`]: `-1` timed out, `0` ended, `-2` link down) count
+/// the other way round, and this names the four answers once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReadCount {
+    /// This many bytes arrived.
+    Bytes(usize),
+    /// Nothing arrived within the wait.
+    Nothing,
+    /// The stream has ended.
+    Ended,
+    /// The link to where the process runs is down (the spawner kind only); read again.
+    LinkDown,
+}
+
+impl ReadCount {
+    /// What an exec read's count means.
+    #[must_use]
+    pub fn of_exec(count: i64) -> Self {
+        match count {
+            READ_NONE => Self::Nothing,
+            more if more > 0 => Self::Bytes(usize::try_from(more).unwrap_or(usize::MAX)),
+            _ => Self::Ended,
+        }
+    }
+
+    /// What a spawned process's read count means.
+    #[must_use]
+    pub fn of_spawned(count: i64) -> Self {
+        match count {
+            0 => Self::Ended,
+            crate::spawner::READ_TIMED_OUT => Self::Nothing,
+            crate::spawner::READ_LINK_DOWN => Self::LinkDown,
+            more if more > 0 => Self::Bytes(usize::try_from(more).unwrap_or(usize::MAX)),
+            _ => Self::Ended,
+        }
+    }
+
+    /// The count an exec read answers for this; a link that is down is nothing yet.
+    #[must_use]
+    pub fn to_exec(self) -> i64 {
+        match self {
+            Self::Bytes(count) => i64::try_from(count).unwrap_or(i64::MAX),
+            Self::Nothing | Self::LinkDown => READ_NONE,
+            Self::Ended => READ_ENDED,
+        }
+    }
+
+    /// The count a spawned process's read answers for this.
+    #[must_use]
+    pub fn to_spawned(self) -> i64 {
+        match self {
+            Self::Bytes(count) => i64::try_from(count).unwrap_or(i64::MAX),
+            Self::Nothing => crate::spawner::READ_TIMED_OUT,
+            Self::LinkDown => crate::spawner::READ_LINK_DOWN,
+            Self::Ended => 0,
+        }
+    }
+}
+
 /// A source of processes.
 #[guatiao::kind(name = "host_exec")]
 pub trait ExecSource: Send + Sync {
@@ -42,7 +108,7 @@ pub trait ExecSource: Send + Sync {
 #[guatiao::kind(object, name = "host_exec_process")]
 pub trait Process: Send + Sync {
     /// Reads `stream` ([`STDOUT`] or [`STDERR`]) into `dst`, waiting up to `wait_ms` for some. Answers the bytes
-    /// read; `0` when none came in time; `-1` when that stream has ended and nothing more will come. A source that
+    /// read; `0` ([`READ_NONE`]) when none came in time; `-1` ([`READ_ENDED`]) when that stream has ended and nothing more will come. A source that
     /// merges the two answers everything on [`STDOUT`] and ends [`STDERR`] at once.
     ///
     /// # Errors
@@ -95,5 +161,33 @@ pub trait Process: Send + Sync {
     fn signal(&self, name: &str) -> Result<Delivery, ProviderError> {
         let _ = name;
         Err(unsupported("this source cannot signal a program"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_two_kinds_counts_name_the_same_answers() {
+        for (exec, spawned, what) in [
+            (
+                READ_NONE,
+                crate::spawner::READ_TIMED_OUT,
+                ReadCount::Nothing,
+            ),
+            (READ_ENDED, 0, ReadCount::Ended),
+            (7, 7, ReadCount::Bytes(7)),
+        ] {
+            assert_eq!(ReadCount::of_exec(exec), what);
+            assert_eq!(ReadCount::of_spawned(spawned), what);
+            assert_eq!(what.to_exec(), exec);
+            assert_eq!(what.to_spawned(), spawned);
+        }
+        assert_eq!(
+            ReadCount::of_spawned(crate::spawner::READ_LINK_DOWN),
+            ReadCount::LinkDown
+        );
+        assert_eq!(ReadCount::LinkDown.to_exec(), READ_NONE);
     }
 }

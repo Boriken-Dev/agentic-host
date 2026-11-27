@@ -382,7 +382,9 @@ pub trait File: Send + Sync {
     fn set_mode(&self, mode: u32) -> Result<(), ProviderError>;
 }
 
-/// The whole content of the file `relative` below `directory`, read in pieces.
+/// The whole content of the file `relative` below `directory`, read in pieces. The bytes may be a credential: they
+/// are read into one buffer sized from the file's length, and any buffer left behind on the way (the read buffer, a
+/// smaller one outgrown by a file that grew) is wiped before it is freed.
 ///
 /// # Errors
 ///
@@ -392,36 +394,89 @@ pub fn read_to_end(
     relative: &str,
     max_bytes: u64,
 ) -> Result<alloc::vec::Vec<u8>, ProviderError> {
-    let file = directory.open_file(
-        relative,
-        OpenModel {
-            read: true,
-            ..OpenModel::default()
-        },
-    )?;
-    let mut bytes = alloc::vec::Vec::new();
+    use guatiao::Wipe;
+
+    let file = directory.open_file(relative, OpenModel::read_only())?;
+    let expected = file.stat().map_or(0, |stat| stat.size).min(max_bytes);
+    let mut bytes = alloc::vec::Vec::with_capacity(usize::try_from(expected).unwrap_or(0));
     let mut buffer = alloc::vec![0_u8; 64 * 1024];
-    loop {
-        let read = file.read_at(bytes.len() as u64, &mut buffer)?;
+    let outcome = loop {
+        let read = match file.read_at(bytes.len() as u64, &mut buffer) {
+            Ok(read) => read,
+            Err(error) => break Err(error),
+        };
         if read == 0 {
-            return Ok(bytes);
+            break Ok(());
         }
         let read = usize::try_from(read)
             .unwrap_or(buffer.len())
             .min(buffer.len());
         if bytes.len() as u64 + read as u64 > max_bytes {
-            return Err(failure(
+            break Err(failure(
                 word::INVALID,
                 "the file is longer than the most asked",
             ));
         }
+        if bytes.len() + read > bytes.capacity() {
+            // Grown by hand, so the smaller buffer is wiped rather than left in freed memory.
+            let mut larger =
+                alloc::vec::Vec::with_capacity((bytes.len() + read).max(bytes.capacity() * 2));
+            larger.extend_from_slice(&bytes);
+            bytes.wipe();
+            bytes = larger;
+        }
         bytes.extend_from_slice(&buffer[..read]);
+    };
+    buffer.wipe();
+    match outcome {
+        Ok(()) => Ok(bytes),
+        Err(error) => {
+            bytes.wipe();
+            Err(error)
+        }
     }
 }
 
-/// Replaces the content of `relative` below `directory` with `bytes`: written to a name beside it, then renamed over
-/// it in one step, so a reader sees the old content or the new and never a part. A source that lacks
-/// `atomic_replace` is written in place instead.
+/// How [`write_replacing`] writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WriteOptions {
+    /// Write to a name of its own beside the file and rename it over the file in one step, so a reader sees the old
+    /// content or the new and never a part. Off, the file is written in place (for a source that lacks
+    /// `atomic_replace`). Default on.
+    pub atomic: bool,
+    /// Make the directories above the file that are missing. Default on.
+    pub parents: bool,
+}
+
+impl Default for WriteOptions {
+    fn default() -> Self {
+        Self {
+            atomic: true,
+            parents: true,
+        }
+    }
+}
+
+impl WriteOptions {
+    /// Whether the file is replaced in one step.
+    #[must_use]
+    pub const fn atomic(mut self, atomic: bool) -> Self {
+        self.atomic = atomic;
+        self
+    }
+
+    /// Whether the missing directories above the file are made.
+    #[must_use]
+    pub const fn parents(mut self, parents: bool) -> Self {
+        self.parents = parents;
+        self
+    }
+}
+
+/// Replaces the content of `relative` below `directory` with `bytes`, as `options` say (by default in one step,
+/// making the directories above it). With `atomic`, the bytes go to a hidden name of their own beside the file
+/// (`.NAME.PID-NANOS.new`), which is renamed over it, or removed when the rename fails.
 ///
 /// # Errors
 ///
@@ -430,17 +485,16 @@ pub fn write_replacing(
     directory: &dyn Directory,
     relative: &str,
     bytes: &[u8],
-    atomic: bool,
+    options: WriteOptions,
 ) -> Result<(), ProviderError> {
+    let (parent, name) = relative.rsplit_once('/').unwrap_or(("", relative));
+    if options.parents && !parent.is_empty() {
+        directory.create_dir(parent, None, true)?;
+    }
     let write = |name: &str| -> Result<(), ProviderError> {
         let file = directory.open_file(
             name,
-            OpenModel {
-                write: true,
-                create: true,
-                truncate: true,
-                ..OpenModel::default()
-            },
+            OpenModel::default().write(true).create(true).truncate(true),
         )?;
         let mut at = 0_usize;
         while at < bytes.len() {
@@ -458,10 +512,9 @@ pub fn write_replacing(
             }
         })
     };
-    if !atomic {
+    if !options.atomic {
         return write(relative);
     }
-    let (parent, name) = relative.rsplit_once('/').unwrap_or(("", relative));
     // Two writers of one name each write a name of their own beside it, so neither renames the other's half.
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -472,15 +525,15 @@ pub fn write_replacing(
     } else {
         alloc::format!("{parent}/.{name}.{unique}.new")
     };
-    write(&temporary)?;
-    directory
-        .rename(&temporary, relative, true)
-        .inspect_err(|_| {
-            let _ = directory.remove_file(&temporary);
-        })
+    let written = write(&temporary).and_then(|()| directory.rename(&temporary, relative, true));
+    if written.is_err() {
+        let _ = directory.remove_file(&temporary);
+    }
+    written
 }
 
-/// Every entry of the directory `relative` below `directory`, read `page` at a time, in no order.
+/// Every entry of the directory `relative` below `directory`, read `page` at a time, sorted by name in byte order
+/// (a source lists in no order of its own).
 ///
 /// # Errors
 ///
@@ -491,10 +544,11 @@ pub fn list(
     page: u64,
 ) -> Result<alloc::vec::Vec<DirEntryModel>, ProviderError> {
     let reader = directory.read_dir(relative)?;
-    let mut entries = alloc::vec::Vec::new();
+    let mut entries: alloc::vec::Vec<DirEntryModel> = alloc::vec::Vec::new();
     loop {
         let next = reader.next(page.max(1))?;
         if next.is_empty() {
+            entries.sort_by(|a, b| a.name.cmp(&b.name));
             return Ok(entries);
         }
         entries.extend(next);

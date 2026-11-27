@@ -206,10 +206,7 @@ impl TerminalSource for Scripted {
             }
             fn signal(&self, _name: &str) -> Result<agentic_host::model::Delivery, ProviderError> {
                 if self.signals {
-                    Ok(agentic_host::model::Delivery {
-                        delivered: true,
-                        ..agentic_host::model::Delivery::default()
-                    })
+                    Ok(agentic_host::model::Delivery::new(true, false, None))
                 } else {
                     Err(agentic_host::unsupported("no signal"))
                 }
@@ -380,4 +377,21 @@ fn an_environment_that_tries_a_part_it_does_not_describe_fails_the_suite() {
         None,
         &ContractSettings::default(),
     );
+}
+
+/// An environment that describes a spawner it does not hand out.
+struct NoSpawner;
+
+impl agentic_host::Environment for NoSpawner {
+    fn describe(&self) -> Result<agentic_host::EnvironmentInfo, ProviderError> {
+        let mut info = agentic_host::EnvironmentInfo::new("no spawner", "linux", "x86_64");
+        info.spawner = Some(agentic_host::SpawnerInfo::new("linux", "x86_64", false));
+        Ok(info)
+    }
+}
+
+#[test]
+#[should_panic(expected = "describes a spawner")]
+fn an_environment_that_describes_a_spawner_it_does_not_hand_out_fails_the_suite() {
+    contract::environment(&NoSpawner, None, None, &ContractSettings::default());
 }

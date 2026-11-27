@@ -59,10 +59,11 @@ fn unsupported_or_gone(what: &str, status: Option<Status>) {
 /// through the exec suite when the environment describes `exec`); `files_root` is an empty directory there, in its
 /// own syntax, for the files suite when it describes `files`. A part the caller gives nothing for is not exercised.
 ///
-/// It checks that the description is usable ([`EnvironmentInfo::problem`](crate::EnvironmentInfo::problem)), says how
-/// its paths are written and does not change its title between calls; that a part it does not describe answers
-/// `unsupported` (or `GONE` when it is down); that a capability it does not declare is not served; and runs the exec
-/// and files suites over the parts it describes.
+/// It checks that the description is usable ([`EnvironmentInfo::problem`](crate::EnvironmentInfo::problem)) and does
+/// not change its title between calls; that the spawner it describes is the one [`Environment::spawner`] hands out
+/// (same `os`, `arch` and `local`); that a part it does not describe, spawner included, answers `unsupported` (or
+/// `GONE` when it is down); that a capability it does not declare is not served; and runs the exec and files suites
+/// over the parts it describes.
 ///
 /// # Panics
 ///
@@ -128,6 +129,22 @@ pub fn environment(
             "open_dir",
             source.open_dir(".").err().as_ref().map(status_of),
         ),
+    }
+    match &info.spawner {
+        Some(described) => {
+            let spawner = source.spawner().unwrap_or_else(|error| {
+                panic!("environment: describes a spawner and spawner() failed: {error:?}")
+            });
+            let told = spawner.describe().unwrap_or_else(|error| {
+                panic!("environment: its spawner cannot describe itself: {error:?}")
+            });
+            assert_eq!(
+                (&told.os, &told.arch, told.local),
+                (&described.os, &described.arch, described.local),
+                "environment: the spawner it describes is not the one it hands out"
+            );
+        }
+        None => unsupported_or_gone("spawner", source.spawner().err().as_ref().map(status_of)),
     }
     if info.terminal.is_none() {
         unsupported_or_gone(

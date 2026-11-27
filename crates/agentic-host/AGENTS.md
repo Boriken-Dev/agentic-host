@@ -90,9 +90,13 @@ A failure starts its message with a word (`files::word`: `not_found`, `denied`, 
 `files::failure(word, text)` makes one, `files::failure_kind` reads it, `files::io_error` and `files::failure_of` turn it
 into and from a `std::io::Error`.
 
-Helpers over a handle: `read_to_end(&dyn Directory, relative, max_bytes) -> Result<Vec<u8>, _>` (`invalid` past
-`max_bytes`); `write_replacing(&dyn Directory, relative, bytes, atomic)` (with `atomic`, written to a hidden name of its own beside it
-(`.NAME.PID-NANOS.new`) and renamed over it; without, in place); `list(&dyn Directory, relative, page) -> Result<Vec<DirEntryModel>, _>`.
+Helpers over a handle:
+- `read_to_end(&dyn Directory, relative, max_bytes) -> Result<Vec<u8>, _>`: `invalid` past `max_bytes`; read into one buffer
+  sized from the file's length, and any buffer left behind (the read buffer, one outgrown) is wiped before it is freed.
+- `write_replacing(&dyn Directory, relative, bytes, WriteOptions)`: `WriteOptions { atomic (default true), parents (default true) }`
+  (`#[non_exhaustive]`, `Default`, setters `atomic`, `parents`). With `atomic`, written to `.NAME.PID-NANOS.new` beside it and renamed
+  over it (removed when that fails); without, in place. With `parents`, the missing directories above it are made.
+- `list(&dyn Directory, relative, page) -> Result<Vec<DirEntryModel>, _>`: every entry, sorted by name in byte order.
 
 ## Environment kind (`agentic_host::environment`)
 
@@ -108,13 +112,14 @@ pub trait Environment: Send + Sync {
 }
 ```
 
-`EnvironmentInfo { title, os, arch, paths, shells: Vec<String>, home, cwd, local, state: State, detail, exec: Option<SourceInfo>,
-files: Option<SourceInfo>, terminal: Option<SourceInfo>, capabilities: Vec<Capability> }`: `os`/`arch` as `std::env::consts` spells
+`EnvironmentInfo { title, os, arch, paths, shells: Vec<String>, home, cwd, local, state: State, detail, spawner: Option<SpawnerInfo>,
+exec: Option<SourceInfo>, files: Option<SourceInfo>, terminal: Option<SourceInfo>, capabilities: Vec<Capability> }`: `spawner` is what
+`spawner()` hands out, absent when it hands out none (a host gates a terminal, an exec tool and shell routing on it); `os`/`arch` as `std::env::consts` spells
 them; `paths` is `environment::paths::POSIX` or `WINDOWS` (`EnvironmentInfo::new(title, os, arch)` sets it from `os`, `syntax()`
 reads it); `exec`, `files`, `terminal` are each part's `describe` in its own vocabulary, absent when the environment has none;
 `State` is `Ready`, `Waiting` (approval pending, `detail` says how) or `Down`. `Capability { name, facts, help }` (`name`: 1 to 64
-of `a-z0-9_.`), `offering`, `capability(name)`, `offers(name)`, `problem()` (an empty title, no `paths`, a bad or repeated
-capability). `Call { capability, arguments /* JSON text */ }`, `CallAnswer { text }`.
+of `a-z0-9_.`), `offering`, `capability(name)`, `offers(name)`, `problem() -> Option<String>` (an empty title, no `paths`, a bad or
+repeated capability, named in the text). `Call { capability, arguments /* JSON text */ }`, `CallAnswer { text }`.
 
 ## Spawner kinds (`agentic_host::spawner`)
 
@@ -123,7 +128,8 @@ SpawnedProcess>; write_file(path, Secret<SecretBytes>, private); read_file(path,
 Option<FileInfo>; remove_file(path); notice(HarnessNotice) }` and `#[guatiao::kind(object, name = "spawned_process")] SpawnedProcess {
 write; close_input; read(dst, timeout_ms) -> i64; read_error; resize(TerminalSize); wait(timeout_ms) -> ProcessExit; kill; link() ->
 LinkState }`. A read answers the byte count, `0` once no more can come, `READ_TIMED_OUT` (-1) after the timeout, `READ_LINK_DOWN` (-2)
-while the link is down. File paths are relative to the spawner's private directory; one that leaves it, a link or a file with another
+while the link is down. `TerminalSize::new(rows, cols)` takes rows first, while `Terminal::resize(cols, rows)` and
+`TerminalOpen::size(cols, rows)` take columns first. File paths are relative to the spawner's private directory; one that leaves it, a link or a file with another
 name is `NOT_FOUND`. `SpawnerInfo { os, arch, local, terminal, separate_error, survives_link_loss, kills_escaped, ends_with_host, files }`
 (`SpawnerInfo::new(os, arch, local)`); `SpawnSpec { program, args, cwd, environment: Secret<Environment>, clear_environment,
 remove_environment, terminal: Option<TerminalSize>, error_output: ErrorOutput }` (unknown keys refused; builder `new`, `arg`, `cwd`,
@@ -134,16 +140,35 @@ environment kind); `SecretBytes`, `FileInfo { len, modified_ms }`, `ProcessExit 
 
 ## Models (`agentic_host::model`)
 
-All derive guatiao's `ToValue`, `FromValue` and `Schema`; an `Option` field is optional on the wire and a model grows by such fields.
-`SourceInfo { provider, offers, lacks, available, reason }` (`SourceInfo::new(provider, offers, lacks)`, `.unavailable(reason)`,
-`.lacks(word)`); `ExecStart { argv, shell, script, cwd, clear_env, env: Vec<EnvVar>, stdin, path, listed, on_host_death, reset_signals }`
-(`argv`, or `shell` and `script`; `listed`: `argv[0]` is the one found at that name on `path`; `on_host_death` `kill`, `term` or
-`leave`, absent `kill`; `reset_signals` absent `true`: SIGINT, SIGQUIT and SIGHUP start at their default action); `EnvVar { name, value
-/* None removes */ }` (its `Debug` never shows a value); `TerminalOpen { program: Option<ProgramSpec>, cwd, clear_env, env, path, on_host_death, cols, rows }` (Default
-80x24); `ProgramSpec { kind, argv, listed }`; `TerminalExit { code, signal }`; `Delivery { delivered, ended, message }`;
-`FileStat { kind, size, modified, accessed, created, mode, readonly, attributes, device, inode, links, owner }` (`kind` is `file`,
-`dir`, `symlink` or `other`); `DirEntryModel { name, stat, unnamed }`; `OpenModel { read, write, create, create_new, truncate, append,
-mode }`; `TimeModel { secs, nanos }`; `VfsStat`.
+All derive guatiao's `ToValue`, `FromValue` and `Schema` and are `#[non_exhaustive]`: an `Option` field is optional on the wire, a
+model grows by such fields, and outside the crate a model is made with its constructor and setters (each setter takes `self` and
+returns it), never a struct literal. Fields stay public for reading.
+
+- `SourceInfo { provider, offers, lacks, available, reason }`: `new(provider, offers, lacks)`, `.unavailable(reason)`,
+  `.lacks(word)`, `.offers(word)`.
+- `ExecStart { argv, shell, script, cwd, clear_env, env: Vec<EnvVar>, stdin, path, listed, on_host_death, reset_signals }`:
+  `ExecStart::argv(words)` or `ExecStart::script(shell_kind, script)`, then `cwd`, `clear_env`, `env(EnvVar)`, `stdin`, `path`,
+  `listed`, `on_host_death`, `reset_signals`. `listed`: `argv[0]` is the one found at that name on `path`; `on_host_death` `kill`,
+  `term` or `leave`, absent `kill`; `reset_signals` absent `true`. Its `Debug` shows how many words `argv` has and how long `script`
+  is, never their text.
+- `EnvVar { name, value: Option<Secret<String>> }`: `EnvVar::set(name, value)`, `EnvVar::remove(name)`. The value is a guatiao
+  `Secret`: wiped on drop, `[redacted]` in `Debug`, marked sensitive in the schema; read it with `.expose()`.
+- `TerminalOpen { program, cwd, clear_env, env, path, on_host_death, cols, rows }`: `Default` (80x24, no program), then `program`,
+  `cwd`, `clear_env`, `env`, `path`, `on_host_death`, `size(cols, rows)`. `ProgramSpec { kind, argv, listed }`:
+  `ProgramSpec::argv(words)`, `.shell(kind)`, `.listed(bool)`; `Debug` counts `argv`.
+- `TerminalExit { code, signal }` (`new(code, signal)`, `Default`); `Delivery { delivered, ended, message }`
+  (`new(delivered, ended, message)`).
+- `FileStat { kind, size, modified, accessed, created, mode, readonly, attributes, device, inode, links, owner }`:
+  `FileStat::new(kind, size)`, then `modified`, `accessed`, `created`, `mode`, `readonly`, `attributes`, `identity(device, inode)`,
+  `links`, `owner` (each takes the field's type). `kind` is `file`, `dir`, `symlink` or `other`.
+- `DirEntryModel { name, stat, unnamed }`: `new(name, stat)`, `unnamed(lossy, stat)`.
+- `OpenModel { read, write, create, create_new, truncate, append, mode }`: `read_only()`, `write_new()`, `Default`, and a setter per
+  field.
+- `TimeModel { secs, nanos }` (`new`); `VfsStat` (`new(block_size, blocks, blocks_free, blocks_avail)`, `.files(total, free)`,
+  `.name_max`).
+
+`exec::READ_NONE` (0) and `exec::READ_ENDED` (-1) name an exec read's answers; `exec::ReadCount::{Bytes(n), Nothing, Ended,
+LinkDown}` (`#[non_exhaustive]`) reads either kind's count (`of_exec`, `of_spawned`) and writes it back (`to_exec`, `to_spawned`).
 
 ## Vocabularies (`agentic_host::vocab`)
 
@@ -156,23 +181,34 @@ Text, so a provider in another language sends the same words and a host carries 
 ## Paths (`agentic_host::path`)
 
 Lexical, never touching a disk, by the rules of the system named whatever the host runs on.
-`Syntax::{Posix, Windows}` (`of_os`, `host`, `word`, `from_word`); `Rules { syntax, fold_case }` (`for_os(os)`: Windows folds case
-and so does macOS; `host()`; `posix()`).
+`Syntax::{Posix, Windows}` (`of_os`, `host`, `word`, `from_word`); `Rules { syntax, fold_case }` (`#[non_exhaustive]`; `new(syntax,
+fold_case)`, `for_os(os)`: Windows folds case and so does macOS; `host()`; `posix()`).
 - `Rules::locate(&self, roots: &[impl AsRef<str>], text) -> Result<Located, PathError>`: the longest root an absolute path lies
-  under, or root 0 for a relative one; `..` folded and refused above the start. `Located { root, names }`, `relative()` joins with
-  `/` (`.` for the root).
-- `Rules::check_link_target(&self, target, depth) -> Result<(), PathError>`: a link's text stays below its directory.
-- `Rules::place(&self, path) -> Result<Place, PathError>`: the names the system opens (`Place { names, absolute }`; on Windows the
-  drive first as `C:`, a share as server and share; trailing dots and spaces dropped), for judging a path against protected places.
-  `..`, a stream, a short 8.3 name or a drive-relative path cannot be placed.
+  under, or root 0 for a relative one; with no roots every path is `Outside`; `..` folded and refused above the start.
+  `Located { root, names }` (`#[non_exhaustive]`), `relative()` joins with `/` (`.` for the root). On Windows a name holding a
+  colon, ending in a dot or a space, or reserved (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM`/`LPT` with `0`-`9` or
+  `¹²³`, with any extension) is `Form`.
+- `Rules::check_link_target(&self, target, depth) -> Result<(), PathError>`: a link's text stays inside the root its directory lies
+  in: not absolute, `..` only as a leading run of at most `depth`, never after a name (`l/../x` is refused: `l` may be a link).
+  Links on the way are invisible to it.
+- `Rules::place(&self, path) -> Result<Place, PathError>`: the names the system opens (`Place { names, absolute }`,
+  `#[non_exhaustive]`; on Windows the drive first as `C:`, a share as server and share; trailing dots and spaces dropped), in their
+  case as written (a caller folds before comparing), for judging a path against protected places. An empty path is `Empty`; `..`, a
+  stream, a short 8.3 name or a drive-relative path cannot be placed.
+- `Rules::split(&self, path) -> Option<(String, String)>`: an absolute path's parent and last name in this syntax (`/a` is `/` and
+  `a`, `C:\a` is `C:\` and `a`); `None` for a relative path, a root, or a last name of `.` or `..`.
 - `PathError::{Empty, Nul, Outside, Form(&'static str)}` (`#[non_exhaustive]`, `Display`, `Error`; never quotes the path).
+
+What text cannot tell (the module's own section): links, junctions and mount points on the way; other names for one place
+(`\\localhost\C$\x`, `subst` and mapped drives, hard links); Unicode normalisation (macOS treats NFD and NFC names as one, these
+rules do not) and the edges where Windows' case table differs from Unicode's (the Kelvin sign).
 
 ## Contract suite (`agentic_host::contract`, feature `contract`)
 
 `exec(&dyn ExecSource, &ExecStart, &ContractSettings)` (the request is a program that prints and ends by itself),
 `files(&dyn FilesSource, root, &ContractSettings)` (works inside an empty directory the caller made and leaves it empty) and
 `terminal(&dyn TerminalSource, TerminalOpen, &ContractSettings)` and `environment(&dyn Environment, start: Option<&ExecStart>,
-files_root: Option<&str>, &ContractSettings)` (a usable description, a part it does not describe answering `unsupported` or
+files_root: Option<&str>, &ContractSettings)` (a usable description, the spawner it describes being the one `spawner()` hands out, a part it does not describe, spawner included, answering `unsupported` or
 `GONE`, an undeclared capability refused, then the exec and files suites over the parts it describes and the caller gave a
 program or a root for): each panics with a message naming what the source got wrong. They
 check `describe` against behaviour (what it offers it does; what it `lacks` it answers `unsupported`), the failure words, that a
@@ -215,8 +251,9 @@ source cannot serve, `BUSY` `busy`, `GONE` `unavailable`, `INTERNAL` `io`. File 
 
 ## Gotchas
 
+- `TerminalSize::new(rows, cols)` is rows first; `Terminal::resize(cols, rows)` and `TerminalOpen::size(cols, rows)` are columns first.
 - The two process kinds count a read the other way round: `Process::read` (exec) answers `0` for nothing in time and `-1` at
-  the end; `SpawnedProcess::read` answers `READ_TIMED_OUT` (-1) and `0` at the end. `ExecSpawner` converts.
+  the end; `SpawnedProcess::read` answers `READ_TIMED_OUT` (-1) and `0` at the end. `ExecSpawner` converts with `exec::ReadCount`.
 
 - A floor hash is not the kind's name: the `host_*` kinds hash as the tables they are, so the name in a registry is what tells them
   apart. Pin both.

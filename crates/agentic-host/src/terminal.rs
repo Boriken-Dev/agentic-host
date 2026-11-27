@@ -74,7 +74,8 @@ pub trait Terminal: Send + Sync {
         Ok(None)
     }
 
-    /// Changes the terminal's size.
+    /// Changes the terminal's size to `cols` columns by `rows` rows: columns first, the other way round from
+    /// [`crate::spawner::TerminalSize::new`], which takes rows first.
     ///
     /// # Errors
     ///

@@ -411,7 +411,8 @@ pub struct TerminalSize {
 }
 
 impl TerminalSize {
-    /// `rows` by `cols`.
+    /// `rows` by `cols`: rows first, the other way round from [`crate::Terminal::resize`] and
+    /// [`crate::TerminalOpen::size`], which take columns first.
     #[must_use]
     pub const fn new(rows: u16, cols: u16) -> Self {
         Self { rows, cols }

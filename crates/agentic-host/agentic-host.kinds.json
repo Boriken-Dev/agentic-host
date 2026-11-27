@@ -119,7 +119,7 @@
               "type": "u16"
             }
           ],
-          "doc": "Changes the terminal's size.\n\n# Errors\n\n`UNSUPPORTED` when the source has no size (it lacks `resize`)."
+          "doc": "Changes the terminal's size to `cols` columns by `rows` rows: columns first, the other way round from\n[`crate::spawner::TerminalSize::new`], which takes rows first.\n\n# Errors\n\n`UNSUPPORTED` when the source has no size (it lacks `resize`)."
         },
         {
           "name": "signal",
@@ -200,7 +200,7 @@
           "answer": {
             "type": "i64"
           },
-          "doc": "Reads `stream` ([`STDOUT`] or [`STDERR`]) into `dst`, waiting up to `wait_ms` for some. Answers the bytes\nread; `0` when none came in time; `-1` when that stream has ended and nothing more will come. A source that\nmerges the two answers everything on [`STDOUT`] and ends [`STDERR`] at once.\n\n# Errors\n\n`GONE` when the source went away."
+          "doc": "Reads `stream` ([`STDOUT`] or [`STDERR`]) into `dst`, waiting up to `wait_ms` for some. Answers the bytes\nread; `0` ([`READ_NONE`]) when none came in time; `-1` ([`READ_ENDED`]) when that stream has ended and nothing more will come. A source that\nmerges the two answers everything on [`STDOUT`] and ends [`STDERR`] at once.\n\n# Errors\n\n`GONE` when the source went away."
         },
         {
           "name": "write",
@@ -1115,6 +1115,8 @@
             "string",
             "null"
           ],
+          "writeOnly": true,
+          "x-sensitive": true,
           "description": "Its new value; absent removes it."
         }
       },
@@ -1210,6 +1212,8 @@
                   "string",
                   "null"
                 ],
+                "writeOnly": true,
+                "x-sensitive": true,
                 "description": "Its new value; absent removes it."
               }
             },
@@ -1355,6 +1359,8 @@
                   "string",
                   "null"
                 ],
+                "writeOnly": true,
+                "x-sensitive": true,
                 "description": "Its new value; absent removes it."
               }
             },
@@ -1983,6 +1989,63 @@
             "null"
           ],
           "description": "For [`State::Waiting`] and [`State::Down`]: what to do or what failed, in words for the person."
+        },
+        "spawner": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "os": {
+              "type": "string",
+              "description": "The operating system they run on, spelled as Rust's `std::env::consts::OS` spells it (`windows`, `linux`, `macos`, `android`): which rules their paths follow."
+            },
+            "arch": {
+              "type": "string",
+              "description": "Their processor, spelled as `std::env::consts::ARCH` spells it."
+            },
+            "local": {
+              "type": "boolean",
+              "description": "Whether they run on the host's own machine, sharing its files and paths."
+            },
+            "terminal": {
+              "type": "boolean",
+              "description": "Whether a spec may ask for a terminal.",
+              "default": false
+            },
+            "separate_error": {
+              "type": "boolean",
+              "description": "Whether a spec may keep standard error apart from standard output.",
+              "default": false
+            },
+            "survives_link_loss": {
+              "type": "boolean",
+              "description": "Whether a process keeps running while the link to it is down, its output kept for when it comes back.",
+              "default": false
+            },
+            "kills_escaped": {
+              "type": "boolean",
+              "description": "Whether [`SpawnedProcess::kill`] also reaches the processes that left the program's process group or session; when not, those escape it.",
+              "default": false
+            },
+            "ends_with_host": {
+              "type": "boolean",
+              "description": "Whether a process's tree ends when the host dies without killing it (its group or job, at least); when not, it outlives the host.",
+              "default": false
+            },
+            "files": {
+              "type": "boolean",
+              "description": "Whether it serves the file methods in a private directory. A transport without files says `false`, and a provider whose account kind needs a directory refuses that kind.",
+              "default": false
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "os",
+            "arch",
+            "local"
+          ],
+          "description": "Where a harness, an agent or a shell it starts through [`Environment::spawner`] runs and what it can give them; absent when it hands out no spawner. A host gates a terminal, an `exec` tool and shell routing on this."
         },
         "exec": {
           "type": [

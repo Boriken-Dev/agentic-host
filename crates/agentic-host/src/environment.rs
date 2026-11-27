@@ -25,7 +25,7 @@ use crate::exec::Process;
 use crate::files::Directory;
 use crate::model::{ExecStart, SourceInfo, TerminalOpen};
 use crate::path::Syntax;
-use crate::spawner::ProcessSpawner;
+use crate::spawner::{ProcessSpawner, SpawnerInfo};
 use crate::terminal::Terminal;
 use crate::unsupported;
 
@@ -76,15 +76,20 @@ impl Capability {
         self
     }
 
-    /// Why this name cannot be a capability's, or `None` when it can.
+    /// Why this name cannot be a capability's, naming it, or `None` when it can.
     #[must_use]
-    pub fn problem(&self) -> Option<&'static str> {
+    pub fn problem(&self) -> Option<String> {
         let word = !self.name.is_empty()
             && self.name.len() <= 64
             && self.name.bytes().all(|byte| {
                 byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'.'
             });
-        (!word).then_some("a capability's name is not 1 to 64 lower-case letters, digits, _ and .")
+        (!word).then(|| {
+            alloc::format!(
+                "the capability {:?} is not 1 to 64 lower-case letters, digits, _ and .",
+                self.name
+            )
+        })
     }
 }
 
@@ -133,6 +138,9 @@ pub struct EnvironmentInfo {
     pub state: State,
     /// For [`State::Waiting`] and [`State::Down`]: what to do or what failed, in words for the person.
     pub detail: Option<String>,
+    /// Where a harness, an agent or a shell it starts through [`Environment::spawner`] runs and what it can give
+    /// them; absent when it hands out no spawner. A host gates a terminal, an `exec` tool and shell routing on this.
+    pub spawner: Option<SpawnerInfo>,
     /// What its programs can do ([`Environment::start`]), in the exec vocabulary; absent when it runs none.
     pub exec: Option<SourceInfo>,
     /// What its files can do ([`Environment::open_dir`]), in the files vocabulary; absent when it serves none.
@@ -162,6 +170,7 @@ impl EnvironmentInfo {
             local: false,
             state: State::Ready,
             detail: None,
+            spawner: None,
             exec: None,
             files: None,
             terminal: None,
@@ -194,14 +203,16 @@ impl EnvironmentInfo {
         Syntax::from_word(&self.paths)
     }
 
-    /// Why this description cannot be used, or `None` when it can.
+    /// Why this description cannot be used, naming what is wrong, or `None` when it can.
     #[must_use]
-    pub fn problem(&self) -> Option<&'static str> {
+    pub fn problem(&self) -> Option<String> {
         if self.title.trim().is_empty() {
-            return Some("an environment has no title");
+            return Some(String::from("an environment has no title"));
         }
         if self.paths.is_empty() {
-            return Some("an environment does not say how its paths are written");
+            return Some(String::from(
+                "an environment does not say how its paths are written",
+            ));
         }
         for (at, capability) in self.capabilities.iter().enumerate() {
             if let Some(problem) = capability.problem() {
@@ -211,7 +222,10 @@ impl EnvironmentInfo {
                 .iter()
                 .any(|before| before.name == capability.name)
             {
-                return Some("a capability is declared twice");
+                return Some(alloc::format!(
+                    "the capability {:?} is declared twice",
+                    capability.name
+                ));
             }
         }
         None
@@ -334,6 +348,7 @@ mod tests {
             .offering(Capability::new("snapshot").fact("kind", "zfs"));
         assert_eq!(info.problem(), None);
         assert_eq!(info.syntax(), Some(Syntax::Posix));
+        assert_eq!(info.spawner, None, "no spawner until one is described");
         assert!(info.offers("snapshot"));
         assert!(!info.offers("screen"));
         assert_eq!(
@@ -356,7 +371,14 @@ mod tests {
         let twice = EnvironmentInfo::new("T", "linux", "x86_64")
             .offering(Capability::new("snap"))
             .offering(Capability::new("snap"));
-        assert!(twice.problem().is_some_and(|why| why.contains("twice")));
+        assert!(
+            twice
+                .problem()
+                .is_some_and(|why| why.contains("twice") && why.contains("snap"))
+        );
+        let bad =
+            EnvironmentInfo::new("T", "linux", "x86_64").offering(Capability::new("Bad Name"));
+        assert!(bad.problem().is_some_and(|why| why.contains("Bad Name")));
         assert!(
             EnvironmentInfo::new(" ", "linux", "x86_64")
                 .problem()

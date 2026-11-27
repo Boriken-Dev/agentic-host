@@ -10,9 +10,24 @@
 //!
 //! - [`Rules::locate`] finds which granted root a path lies under and what is left of it, with `.` and `..` folded;
 //!   the other half of confinement, that no link on the way leads out, is the directory handle's.
-//! - [`Rules::check_link_target`] says whether a symbolic link's text stays below the link's own directory.
+//! - [`Rules::check_link_target`] says whether a symbolic link's text stays inside the root its directory lies in.
 //! - [`Rules::place`] gives the names a path means as the system opens it, for judging it against protected places;
 //!   a name the system would open as another one (a stream, a short 8.3 name) cannot be placed.
+//! - [`Rules::split`] parts an absolute path into its parent and its last name.
+//!
+//! # What text cannot tell
+//!
+//! These rules read the path as written. What the system does with it after that is out of their sight, and a host
+//! that must know relies on the directory handle (a `confined` source) or on the system itself:
+//!
+//! - **Links and junctions** on the way: `a/b` may lead anywhere if `a` is a symbolic link, a Windows junction or a
+//!   mount point.
+//! - **Other names for one place**: `\\localhost\C$\x` and `\\?\GLOBALROOT\...` reach `C:\x`; a drive made by
+//!   `subst` or mapped to a share names a folder under another letter; a hard link is a second name of one file.
+//! - **Unicode**: names are compared as their code points, folded with Rust's `to_lowercase` when the system folds
+//!   case. macOS stores names decomposed (NFD) and treats them as equal to composed ones (NFC); this does not.
+//!   Windows folds case with its own table, which differs from Unicode's at the edges (the Kelvin sign `K` folds to
+//!   `k` here and may not there).
 
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -71,6 +86,7 @@ impl Syntax {
 
 /// The path rules of one system: its syntax, and whether names that differ only in case are one name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Rules {
     /// How its paths are written.
     pub syntax: Syntax,
@@ -79,6 +95,12 @@ pub struct Rules {
 }
 
 impl Rules {
+    /// Paths written in `syntax`, whose names compare without case when `fold_case`.
+    #[must_use]
+    pub const fn new(syntax: Syntax, fold_case: bool) -> Self {
+        Self { syntax, fold_case }
+    }
+
     /// The rules of `os`, spelled as `std::env::consts::OS` spells it.
     #[must_use]
     pub fn for_os(os: &str) -> Self {
@@ -135,6 +157,7 @@ impl core::error::Error for PathError {}
 
 /// A path found to lie under a root.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Located {
     /// The index of the root among those given.
     pub root: usize,
@@ -156,8 +179,10 @@ impl Located {
 
 /// The names a path means, from [`Rules::place`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Place {
-    /// Its names: on Windows the drive first (`C:`), or a share's server and share as two names.
+    /// Its names, in their case as written: on Windows the drive first (`C:`), or a share's server and share as two
+    /// names. A caller comparing them on a system that folds case folds them itself.
     pub names: Vec<String>,
     /// Whether it is absolute.
     pub absolute: bool,
@@ -194,13 +219,21 @@ fn check_windows_name(name: &str) -> Result<(), PathError> {
         .unwrap_or_default()
         .trim_end()
         .to_ascii_uppercase();
-    let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || stem
-            .strip_prefix("COM")
-            .or_else(|| stem.strip_prefix("LPT"))
-            .is_some_and(|digit| {
-                digit.len() == 1 && ('1'..='9').contains(&digit.chars().next().unwrap_or('0'))
-            });
+    // The reserved names Microsoft lists: CON, PRN, AUX, NUL, COM and LPT with a digit 0-9 or a superscript 1-3,
+    // and the console's own CONIN$ and CONOUT$, with any extension.
+    let device = matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"))
+        .is_some_and(|digit| {
+            let mut chars = digit.chars();
+            matches!(
+                (chars.next(), chars.next()),
+                (Some('0'..='9' | '\u{b9}' | '\u{b2}' | '\u{b3}'), None)
+            )
+        });
     if device {
         return Err(PathError::Form("a name may not be a device name"));
     }
@@ -318,7 +351,8 @@ impl Rules {
     /// Finds the root `text` lies under and what is left of it.
     ///
     /// An absolute path must lie under a root; the longest matching root wins. A relative path is taken from the
-    /// first root. `..` is folded lexically and refused when it would climb above the path's own start. With
+    /// first root; with no roots every path is outside. `..` is folded lexically and refused when it would climb above
+    /// the path's own start; a link on the way is not seen (the module's "What text cannot tell"). With
     /// [`fold_case`](Self::fold_case), roots and names compare without case.
     ///
     /// # Errors
@@ -333,6 +367,9 @@ impl Rules {
             return Err(PathError::Nul);
         }
         let parsed = self.parse(text, true)?;
+        if roots.is_empty() {
+            return Err(PathError::Outside);
+        }
         if !parsed.is_absolute() {
             return Ok(Located {
                 root: 0,
@@ -367,9 +404,11 @@ impl Rules {
         })
     }
 
-    /// Checks that a symbolic link's text names something below the link's own directory: not absolute, and never
-    /// more `..` than the directories above it inside the root. `depth` is how many names lie between the root and
-    /// the directory that holds the link.
+    /// Checks that a symbolic link's text stays inside the root the link's directory lies in, read lexically: not
+    /// absolute, `..` only as a leading run of at most `depth` (how many names lie between the root and the directory
+    /// that holds the link), and never `..` after a name, because the system resolves `l/..` after following `l`,
+    /// which may itself be a link. Links the target passes through are invisible to this check, so on a source that
+    /// is not `confined` a host refuses what this refuses and still relies on the system for the rest.
     ///
     /// # Errors
     ///
@@ -391,13 +430,15 @@ impl Rules {
         {
             return Err(PathError::Outside);
         }
-        let mut depth = i64::try_from(depth).unwrap_or(i64::MAX);
+        let mut climbs = 0_usize;
+        let mut named = false;
         for part in target.split(|c| is_separator(self.syntax, c)) {
             match part {
                 "" | "." => {}
+                ".." if named => return Err(PathError::Outside),
                 ".." => {
-                    depth -= 1;
-                    if depth < 0 {
+                    climbs += 1;
+                    if climbs > depth {
                         return Err(PathError::Outside);
                     }
                 }
@@ -405,22 +446,75 @@ impl Rules {
                     if self.syntax == Syntax::Windows {
                         check_windows_name(name)?;
                     }
-                    depth = depth.saturating_add(1);
+                    named = true;
                 }
             }
         }
         Ok(())
     }
 
+    /// The parent and the last name of the absolute path `path`, in this syntax: `/a/b` is `/a` and `b`, `/a` is `/`
+    /// and `a`, `C:\a` is `C:\` and `a`, `\\server\share\a` is `\\server\share\` and `a`. `None` for a relative
+    /// path, a root, a last name of `.` or `..`, or a form this syntax refuses. The text is kept as written.
+    #[must_use]
+    pub fn split(&self, path: &str) -> Option<(String, String)> {
+        let sep = |c: char| is_separator(self.syntax, c);
+        if path.contains('\0') {
+            return None;
+        }
+        // How much of the text is the root: `/`, `C:\`, or `\\server\share\`.
+        let root_len = match self.syntax {
+            Syntax::Posix => usize::from(path.starts_with('/')),
+            Syntax::Windows => {
+                let (prefix, rest) = Self::new(Syntax::Windows, false)
+                    .windows_prefix(path)
+                    .ok()?;
+                let prefix_len = path.len() - rest.len();
+                let share = prefix.as_deref().is_some_and(|key| key.starts_with(r"\\"));
+                if rest.starts_with(sep) {
+                    prefix_len + 1
+                } else if share && rest.is_empty() {
+                    prefix_len
+                } else {
+                    0
+                }
+            }
+        };
+        if root_len == 0 {
+            return None;
+        }
+        let trimmed = path.trim_end_matches(sep);
+        let at = trimmed.rfind(sep)?;
+        // The last separator must be the root's own or after it: otherwise the path is the root.
+        if at + 1 < root_len {
+            return None;
+        }
+        let name = &trimmed[at + 1..];
+        if name.is_empty() || name == "." || name == ".." {
+            return None;
+        }
+        let parent = trimmed[..at].trim_end_matches(sep);
+        let parent = if parent.len() < root_len {
+            &path[..root_len]
+        } else {
+            parent
+        };
+        Some((parent.to_string(), name.to_string()))
+    }
+
     /// The names `path` means as the system opens it, and whether it is absolute: for judging it against places a
     /// person protects. Windows drops trailing dots and spaces from a name, so `package.json.` is `package.json`.
+    /// Names keep their case as written; a caller on a system that folds case folds them before it compares.
     ///
     /// # Errors
     ///
-    /// [`PathError::Outside`] for a `..` part (a judged path is never folded: the folder it climbs from may be a
+    /// [`PathError::Empty`] for an empty path, [`PathError::Outside`] for a `..` part (a judged path is never folded: the folder it climbs from may be a
     /// link), and on Windows [`PathError::Form`] for a stream or device (a `:` past the drive), a name that is only
     /// dots and spaces, a short 8.3 name, or a path relative to a drive's own folder.
     pub fn place(&self, path: &str) -> Result<Place, PathError> {
+        if path.is_empty() {
+            return Err(PathError::Empty);
+        }
         if path.contains('\0') {
             return Err(PathError::Nul);
         }
@@ -438,7 +532,8 @@ impl Rules {
                 absolute: path.starts_with('/'),
             });
         }
-        let (prefix, rest) = self.windows_prefix(path)?;
+        // The prefix as written, not folded: a caller folds what it compares.
+        let (prefix, rest) = Self::new(Syntax::Windows, false).windows_prefix(path)?;
         let mut names = Vec::new();
         let absolute;
         match prefix {
@@ -607,6 +702,107 @@ mod tests {
             assert!(WINDOWS.place(bad).is_err(), "{bad}");
         }
         assert!(!WINDOWS.place(r"rel\x").unwrap().absolute);
+    }
+
+    #[test]
+    fn a_climb_after_a_name_is_refused_since_the_name_may_be_a_link() {
+        // `l/..` is resolved after following `l`: with `l -> .` at the root, `m -> l/../x` would leave it.
+        assert_eq!(
+            POSIX.check_link_target("l/../x", 0),
+            Err(PathError::Outside)
+        );
+        assert_eq!(
+            POSIX.check_link_target("l/../x", 5),
+            Err(PathError::Outside)
+        );
+        assert_eq!(POSIX.check_link_target("./a/./b", 0), Ok(()));
+        // A leading run of `..` is allowed up to the depth of the link's directory.
+        assert_eq!(POSIX.check_link_target("../x", 1), Ok(()));
+        assert_eq!(POSIX.check_link_target("./../x", 1), Ok(()));
+        assert_eq!(
+            POSIX.check_link_target("../../x", 1),
+            Err(PathError::Outside)
+        );
+        assert_eq!(POSIX.check_link_target("../../x", 2), Ok(()));
+        assert_eq!(
+            WINDOWS.check_link_target(r"l\..\x", 3),
+            Err(PathError::Outside)
+        );
+        assert_eq!(WINDOWS.check_link_target(r"..\x", 1), Ok(()));
+    }
+
+    #[test]
+    fn every_reserved_windows_name_is_refused() {
+        let roots = [r"C:\Work"];
+        for name in [
+            "CON",
+            "conin$",
+            "CONOUT$.txt",
+            "COM0",
+            "LPT0",
+            "COM\u{b9}",
+            "lpt\u{b2}.log",
+            "COM\u{b3}",
+            "AUX.c",
+            "nul",
+        ] {
+            let path = alloc::format!(r"C:\Work\{name}");
+            assert!(
+                matches!(WINDOWS.locate(&roots, &path), Err(PathError::Form(_))),
+                "{name}"
+            );
+        }
+        for name in ["COM10", "CONSOLE", "LPT", "COM\u{b4}", "conin"] {
+            let path = alloc::format!(r"C:\Work\{name}");
+            assert!(WINDOWS.locate(&roots, &path).is_ok(), "{name}");
+        }
+    }
+
+    #[test]
+    fn no_root_means_nothing_is_located() {
+        let none: [&str; 0] = [];
+        assert_eq!(POSIX.locate(&none, "a"), Err(PathError::Outside));
+        assert_eq!(POSIX.locate(&none, "/a"), Err(PathError::Outside));
+    }
+
+    #[test]
+    fn a_place_keeps_its_case_and_an_empty_path_is_none() {
+        assert_eq!(WINDOWS.place(""), Err(PathError::Empty));
+        assert_eq!(POSIX.place(""), Err(PathError::Empty));
+        let share = WINDOWS.place(r"\\Host\Share\Dir").unwrap();
+        assert_eq!(share.names, vec!["Host", "Share", "Dir"]);
+        assert_eq!(
+            WINDOWS.place(r"c:\Users").unwrap().names,
+            vec!["C:", "Users"]
+        );
+    }
+
+    #[test]
+    fn a_path_splits_into_its_parent_and_its_name() {
+        let split = |rules: Rules, path: &str| rules.split(path);
+        assert_eq!(split(POSIX, "/a/b"), Some(("/a".into(), "b".into())));
+        assert_eq!(split(POSIX, "/a/b/"), Some(("/a".into(), "b".into())));
+        assert_eq!(split(POSIX, "/a"), Some(("/".into(), "a".into())));
+        for none in ["/", "a/b", "", "/a/..", "/a/."] {
+            assert_eq!(split(POSIX, none), None, "{none:?}");
+        }
+        assert_eq!(
+            split(WINDOWS, r"C:\a\b"),
+            Some((r"C:\a".into(), "b".into()))
+        );
+        assert_eq!(split(WINDOWS, r"C:\a"), Some((r"C:\".into(), "a".into())));
+        assert_eq!(split(WINDOWS, "C:/a"), Some(("C:/".into(), "a".into())));
+        assert_eq!(
+            split(WINDOWS, r"\\srv\sh\a"),
+            Some((r"\\srv\sh\".into(), "a".into()))
+        );
+        assert_eq!(
+            split(WINDOWS, r"\\?\C:\a"),
+            Some((r"\\?\C:\".into(), "a".into()))
+        );
+        for none in [r"C:\", "C:a", r"\\srv\sh", r"\\srv\sh\", r"rel\x"] {
+            assert_eq!(split(WINDOWS, none), None, "{none:?}");
+        }
     }
 
     #[test]
