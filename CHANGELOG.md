@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `agentic-host-adb`, `agentic-host-container`, `agentic-host-qemu` and `agentic-host-wsl`: the providers Bohío has none of, one
+  crate each, on the host kinds. An Android device over `adb` (programs, files, and terminals on `adb shell -tt`), a
+  running Docker or Podman container (programs and files through `exec`), a QEMU guest through its guest agent (programs
+  and files over `guest-exec`; no streamed input or output, said in `describe`) and a WSL distribution through
+  `wsl.exe` (programs and files; Windows only, with `path::unc` and `path::posix_of` for the `\wsl.localhost\` names). Each
+  says in `describe` what its transport lacks, and the suites hold it to that.
+- `agentic-host-child`: a program started on this machine as a `host_exec` process or `host_terminal` session in a tree
+  that is ended whole (`Child`), the client-driven sources the first three of those providers are built from (`Client`,
+  `CliExec`, `CliTerminal`) and the POSIX words of a request (`posix::Invocation`).
 - `model::UNNAMED_SIGNAL` (-1): the `signal` of an exit a signal ended and the source cannot name.
 
 - `agentic_host::Interval`: the type of a provider setting that is a length of time (`5`, `500ms`, `30s`, `5m`, `1h`), read

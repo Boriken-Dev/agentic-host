@@ -30,6 +30,11 @@ each, from Bohío's own code: this machine (`native`), a machine over SSH (`ssh`
 machine served by a Bohío node (`node`, an `environment`). Bohío depends on nothing of agentic-host; its kinds and the
 host kinds have the same tables, so the bridge only converts.
 
+What Bohío has no provider for is a crate of its own: `agentic-host-adb` (an Android device), `agentic-host-container`
+(Docker or Podman), `agentic-host-qemu` (a guest agent) and `agentic-host-wsl` (a distribution, Windows only). Each says
+in `describe` what its transport cannot do: adb and containers end only their client, not what it started; the guest
+agent streams neither input nor output; adb alone has a terminal.
+
 ## Paths
 
 An environment's paths follow its own system, whatever the host runs on: `agentic_host::path::Rules` reads POSIX paths,

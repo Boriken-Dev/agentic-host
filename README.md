@@ -22,6 +22,10 @@ implements them as a [guatiao](https://github.com/Boriken-Dev/guatiao) plugin in
 - **Bohío's providers** (`agentic-host-bohio`, one feature each): this machine (`native`), another machine over SSH
   (`ssh`: programs, SFTP files, terminals), a serial console (`serial`) and a machine served by a Bohío node (`node`, an
   `environment`), all from [Bohío](https://github.com/Boriken-Dev/bohio)'s own code.
+- **Providers for what Bohío lacks**, one crate each: an Android device over adb (`agentic-host-adb`), a running
+  Docker or Podman container (`agentic-host-container`), a QEMU guest through its guest agent (`agentic-host-qemu`) and
+  a WSL distribution (`agentic-host-wsl`, Windows only). `agentic-host-child` is what adb, container and wsl share:
+  a local client program as a process, with its tree ended whole.
 
 ## Installation
 
@@ -46,6 +50,11 @@ for a provider.
 | [`agentic-host`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host) | the kinds, models, vocabularies, path rules and the conformance suite |
 | [`agentic-host-process`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-process) | process trees ended whole, with no dependency on the kinds |
 | [`agentic-host-bohio`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-bohio) | Bohío's providers on the host kinds: `native`, `ssh`, `serial`, `node` |
+| [`agentic-host-child`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-child) | a local client program as a `host_exec` process or a `host_terminal` session, the POSIX words of a request |
+| [`agentic-host-adb`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-adb) | an Android device over adb: programs, files, terminals |
+| [`agentic-host-container`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-container) | a running Docker or Podman container: programs, files |
+| [`agentic-host-qemu`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-qemu) | a QEMU guest through its guest agent: programs, files |
+| [`agentic-host-wsl`](https://github.com/Boriken-Dev/agentic-host/tree/main/crates/agentic-host-wsl) | a WSL distribution through `wsl.exe` (Windows only): programs, files |
 
 ## Development
 
