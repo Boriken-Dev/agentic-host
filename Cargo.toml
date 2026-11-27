@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-bohio", "crates/agentic-host-child", "crates/agentic-host-adb", "crates/agentic-host-container", "crates/agentic-host-qemu"]
+members = ["crates/agentic-host", "crates/agentic-host-process", "crates/agentic-host-bohio", "crates/agentic-host-child", "crates/agentic-host-adb", "crates/agentic-host-container", "crates/agentic-host-qemu", "crates/agentic-host-wsl"]
 
 [workspace.package]
 version = "0.0.0-alpha.0"
@@ -19,6 +19,7 @@ agentic-host-child = { path = "crates/agentic-host-child" }
 agentic-host-adb = { path = "crates/agentic-host-adb" }
 agentic-host-container = { path = "crates/agentic-host-container" }
 agentic-host-qemu = { path = "crates/agentic-host-qemu" }
+agentic-host-wsl = { path = "crates/agentic-host-wsl" }
 agentic-host-bohio = { path = "crates/agentic-host-bohio" }
 libc = "0.2"
 windows-sys = "0.61"
