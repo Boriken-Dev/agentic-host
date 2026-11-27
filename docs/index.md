@@ -31,5 +31,5 @@ path means for judging it against places a person protects.
 
 ## Reference
 
-- The Rust API: [Rust reference](rust/index.html).
+- [The Rust API reference](https://boriken-dev.github.io/agentic-host/rust/): every public item of the three crates.
 - Each crate's `AGENTS.md`, shipped in the package, is its API header.
