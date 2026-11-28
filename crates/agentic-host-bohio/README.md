@@ -24,9 +24,10 @@ source a host already has (one it built, or one loaded from a Bohío provider li
 
 ### What each feature builds
 
-`native` builds Bohío's whole host library, since the native sources live in it: its link, node and pairing code come
-along (about 290 crates on Linux with no Bohío feature, rustls over ring among them). `ssh` builds the ssh provider
-(russh over ring, tokio), `serial` the serial line, and `node` the client and the link (cabuya, the web transports).
+`native` builds Bohío's host library with `default-features = false`: the native sources and what they stand on, without
+its node, link and desktop-node code (Bohío's `node` feature, which a build of the `bohio` program turns on). `ssh` builds
+the ssh provider (russh over ring, tokio), `serial` the serial line, and `node` the client and the link (cabuya, the web
+transports).
 
 ## Installation
 

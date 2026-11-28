@@ -62,7 +62,7 @@ guatiao-serde = { workspace = true, features = ["json"] }
 serde_json.workspace = true
 tempfile.workspace = true
 # The engines of a node, served in this process over memory channels for the node's tests.
-bohio = { workspace = true }
+bohio = { workspace = true, features = ["node"] }
 bohio-client.workspace = true
 bohio-proto.workspace = true
 cabuya.workspace = true

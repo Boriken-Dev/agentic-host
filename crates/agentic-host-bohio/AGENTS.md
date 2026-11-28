@@ -17,7 +17,7 @@ None is on by default.
 
 | Feature | Module, provider | Kinds | Brings |
 | --- | --- | --- | --- |
-| `native` | `native::Native`, `native` | `host_exec`, `host_files`, `host_terminal` | `bohio` (the host library, no Bohío feature): its link, node and pairing code come with the native sources, about 290 crates on Linux, rustls over ring among them |
+| `native` | `native::Native`, `native` | `host_exec`, `host_files`, `host_terminal` | `bohio` with `default-features = false`: the host library without its node, link and desktop-node code (its `node` feature) |
 | `ssh` | `ssh::Ssh`, `ssh` | `host_exec`, `host_files`, `host_terminal` | `bohio-provider-ssh` (russh over ring, russh-sftp, tokio) |
 | `serial` | `serial::Serial`, `serial` | `host_terminal` | `bohio-provider-serial` (coqui-transport-serial) |
 | `node` | `node::Node`, `bohio` | `environment` | `bohio-client`, `bohio-proto`, `cabuya`, `coqui-peer`, `coqui-transport`, `serde`, `serde_json`, `tracing`; `agentic-host/spawner` |
