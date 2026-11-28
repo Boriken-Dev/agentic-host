@@ -26,7 +26,7 @@ source and fails it when its behaviour and its description disagree, so a host c
 ## Providers
 
 The providers [Bohío](https://github.com/Boriken-Dev/bohio) already has are offered by `agentic-host-bohio`, one feature
-each, from Bohío's own code: this machine (`native`), a machine over SSH (`ssh`), a serial console (`serial`) and a
+each, from Bohío's own code: this machine (`native`, and `local`, an `environment` over it), a machine over SSH (`ssh`), a serial console (`serial`) and a
 machine served by a Bohío node (`node`, an `environment`). Bohío depends on nothing of agentic-host; its kinds and the
 host kinds have the same tables, so the bridge only converts.
 

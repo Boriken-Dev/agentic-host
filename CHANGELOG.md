@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `agentic_host::composed::Composed` (feature `spawner`): an `Environment` made of an exec source, a files source and a terminal
+  source, with a spawner over the programs; the facts of the machine are given, the parts are described as the sources
+  describe themselves, and one that is not available is left out. `agentic-host-bohio`'s `local` provider (feature `local`,
+  `Local`, `LocalSettings`) is this over `native`: the computer the host runs on, with its system, path syntax, shells, home
+  and working directory read as they are, run through the environment suite on Linux and Windows.
 - `agentic-host-adb`, `agentic-host-container`, `agentic-host-qemu` and `agentic-host-wsl`: the providers Bohío has none of, one
   crate each, on the host kinds. An Android device over `adb` (programs, files, and terminals on `adb shell -tt`), a
   running Docker or Podman container (programs and files through `exec`), a QEMU guest through its guest agent (programs

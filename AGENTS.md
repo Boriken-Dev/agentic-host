@@ -4,7 +4,7 @@
 | --- | --- |
 | [`crates/agentic-host/AGENTS.md`](crates/agentic-host/AGENTS.md) | the kinds, models, vocabularies, paths and the feature modules |
 | [`crates/agentic-host-process/AGENTS.md`](crates/agentic-host-process/AGENTS.md) | process trees |
-| [`crates/agentic-host-bohio/AGENTS.md`](crates/agentic-host-bohio/AGENTS.md) | Bohío's providers on the host kinds: `native`, `ssh`, `serial`, `node`, the adapters and their settings |
+| [`crates/agentic-host-bohio/AGENTS.md`](crates/agentic-host-bohio/AGENTS.md) | Bohío's providers on the host kinds: `native`, `local`, `ssh`, `serial`, `node`, the adapters and their settings |
 | [`crates/agentic-host-child/AGENTS.md`](crates/agentic-host-child/AGENTS.md) | a local client program as a process or terminal, `Client`/`CliExec`, POSIX request words |
 | [`crates/agentic-host-adb/AGENTS.md`](crates/agentic-host-adb/AGENTS.md) | an Android device over adb |
 | [`crates/agentic-host-container/AGENTS.md`](crates/agentic-host-container/AGENTS.md) | a Docker or Podman container |

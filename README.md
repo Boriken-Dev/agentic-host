@@ -19,7 +19,7 @@ implements them as a [guatiao](https://github.com/Boriken-Dev/guatiao) plugin in
 - **The kinds** (`agentic-host`): `host_exec`, `host_files`, `host_terminal`, the `environment` an agent works in and the
   `process_spawner` a harness starts through, with path rules by the system named and a conformance suite.
 - **Process trees** (`agentic-host-process`): a program and everything it started, ended whole.
-- **Bohío's providers** (`agentic-host-bohio`, one feature each): this machine (`native`), another machine over SSH
+- **Bohío's providers** (`agentic-host-bohio`, one feature each): this machine (`native`, and `local`, which composes it into an `environment`), another machine over SSH
   (`ssh`: programs, SFTP files, terminals), a serial console (`serial`) and a machine served by a Bohío node (`node`, an
   `environment`), all from [Bohío](https://github.com/Boriken-Dev/bohio)'s own code.
 - **Providers for what Bohío lacks**, one crate each: an Android device over adb (`agentic-host-adb`), a running
