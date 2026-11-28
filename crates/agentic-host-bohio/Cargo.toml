@@ -21,6 +21,8 @@ rustdoc-args = ["--cfg", "docsrs"]
 # This machine's programs, files and terminals: Bohío's `native` sources. They live in the `bohio` host library, which
 # builds Bohío's link and node code as well (see README.md, "What each feature builds").
 native = ["dep:bohio"]
+# This computer as an `environment`: `native`'s programs, files and terminals composed, with this machine's facts.
+local = ["native", "agentic-host/spawner"]
 # A machine reached over SSH: Bohío's `ssh` provider (programs, SFTP files, terminals).
 ssh = ["dep:bohio-provider-ssh"]
 # A serial console: Bohío's `serial` provider (a terminal).
@@ -77,6 +79,10 @@ unsafe_code = "forbid"
 [[test]]
 name = "native"
 required-features = ["native"]
+
+[[test]]
+name = "local"
+required-features = ["local"]
 
 [[test]]
 name = "ssh"
