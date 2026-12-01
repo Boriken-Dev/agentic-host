@@ -32,7 +32,7 @@ use agentic_host::spawner::{ErrorOutput, READ_TIMED_OUT, SecretBytes, SpawnSpec}
 use agentic_host::{Environment, Terminal, TerminalSource};
 use agentic_host_bohio::{Node, NodeSettings};
 use bohio::policy::{Grant, Permission};
-use bohio_proto::info::{ExecInfo, FilesystemInfo, Info, SessionInfo, ShellInfo};
+use bohio_proto::info::{Info, ShellInfo};
 use bohio_proto::shell::ShellKind;
 use bohio_proto::signal::Signal;
 use cabuya::auth::{Identity, Method};
@@ -134,32 +134,21 @@ fn suites(label: &str, environment: &Node, root: &str) {
 /// What a node that serves everything says about itself.
 fn info() -> Info {
     let (_, kind) = shell();
-    let mut info = Info {
-        protocol: 1,
-        os: std::env::consts::OS.to_owned(),
-        arch: std::env::consts::ARCH.to_owned(),
-        ..Info::default()
-    };
-    info.shells = vec![ShellInfo {
-        kind,
-        path: shell().0.to_owned(),
-    }];
-    info.filesystem = FilesystemInfo {
-        enabled: true,
-        symlinks: true,
-        unix_modes: cfg!(unix),
-        windows_attributes: cfg!(windows),
-        case_sensitive: cfg!(unix),
-        separator: std::path::MAIN_SEPARATOR.to_string(),
-    };
-    info.exec = ExecInfo {
-        enabled: true,
-        signals: Signal::ALL.to_vec(),
-    };
-    info.shell = SessionInfo {
-        enabled: true,
-        signals: Signal::ALL.to_vec(),
-    };
+    let mut info = Info::default();
+    info.protocol = 1;
+    info.os = std::env::consts::OS.to_owned();
+    info.arch = std::env::consts::ARCH.to_owned();
+    info.shells = vec![ShellInfo::new(kind, shell().0)];
+    info.filesystem.enabled = true;
+    info.filesystem.symlinks = true;
+    info.filesystem.unix_modes = cfg!(unix);
+    info.filesystem.windows_attributes = cfg!(windows);
+    info.filesystem.case_sensitive = cfg!(unix);
+    info.filesystem.separator = std::path::MAIN_SEPARATOR.to_string();
+    info.exec.enabled = true;
+    info.exec.signals = Signal::ALL.to_vec();
+    info.shell.enabled = true;
+    info.shell.signals = Signal::ALL.to_vec();
     info
 }
 
