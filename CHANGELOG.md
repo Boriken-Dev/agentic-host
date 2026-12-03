@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `ExecStart::cgroup` (absent `false`): a program starts in a cgroup of its own that ends with its tree (Linux, cgroup v2), as Bohío's `ExecStart` has it; a source that cannot ignores it.
 - `agentic_host::composed::Composed` (feature `spawner`): an `Environment` made of an exec source, a files source and a terminal
   source, with a spawner over the programs; the facts of the machine are given, the parts are described as the sources
   describe themselves, and one that is not available is left out. `agentic-host-bohio`'s `local` provider (feature `local`,
