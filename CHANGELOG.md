@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `agentic_host::environment::Approval { client, allow, command }` and `EnvironmentInfo::approval`: what a waiting environment
+  needs from its operator as data. `agentic-host-bohio`'s `bohio` environment fills it with the id the node sees for the
+  client's key, the permissions it needs (`info`, `fs.read`, `fs.write`, `exec`, `shell`) and the exact `bohio peer approve`
+  command, and builds `detail` from them; a test runs that command on a real node and the environment becomes ready.
 - `ExecStart::cgroup` (absent `false`): a program starts in a cgroup of its own that ends with its tree (Linux, cgroup v2), as Bohío's `ExecStart` has it; a source that cannot ignores it.
 - `agentic_host::composed::Composed` (feature `spawner`): an `Environment` made of an exec source, a files source and a terminal
   source, with a spawner over the programs; the facts of the machine are given, the parts are described as the sources
