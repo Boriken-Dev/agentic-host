@@ -14,7 +14,7 @@
 use std::path::PathBuf;
 
 use agentic_host::environment::{
-    Call, CallAnswer, Capability, EnvironmentInfo, EnvironmentVtable, State,
+    Approval, Call, CallAnswer, Capability, EnvironmentInfo, EnvironmentVtable, State,
 };
 use agentic_host::exec::{ExecSourceVtable, ProcessVtable};
 use agentic_host::files::{DirReaderVtable, DirectoryVtable, FileVtable, FilesSourceVtable};
@@ -84,6 +84,7 @@ fn models() -> String {
         one::<VfsStat>("VfsStat"),
         one::<Capability>("Capability"),
         one::<State>("State"),
+        one::<Approval>("Approval"),
         one::<EnvironmentInfo>("EnvironmentInfo"),
         one::<Call>("Call"),
         one::<CallAnswer>("CallAnswer"),

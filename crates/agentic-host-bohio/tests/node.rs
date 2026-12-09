@@ -424,8 +424,59 @@ fn an_unpinned_node_a_missing_key_and_a_refused_key_are_said_in_describe() {
     let environment = Node::try_from(settings_for(&serving, &stranger)).expect("an environment");
     let described = environment.describe().expect("described");
     assert_eq!(described.state, State::Waiting, "{:?}", described.detail);
-    assert!(described.detail.is_some());
     assert!(environment.open_dir(&text(&root)).is_err());
+
+    // The waiting state carries the id the node sees for that key and the command that approves it, and the words are
+    // built from them.
+    let stranger_id = Identity::open_or_create(&stranger, Method::DEFAULT)
+        .expect("the key the provider made")
+        .peer_id()
+        .to_string();
+    let approval = described.approval.clone().expect("an approval to ask for");
+    assert_eq!(approval.client, stranger_id);
+    assert_eq!(
+        approval.allow,
+        ["info", "fs.read", "fs.write", "exec", "shell"]
+    );
+    assert_eq!(
+        approval.command,
+        format!("bohio peer approve {stranger_id} --allow info,fs.read,fs.write,exec,shell")
+    );
+    let words = described.detail.clone().expect("words for a person");
+    assert!(words.contains(&approval.command), "{words}");
+
+    // Run on the node, as its operator would, the command approves exactly that key.
+    let mut words = approval.command.split_whitespace();
+    assert_eq!(words.next(), Some("bohio"));
+    let output = Command::new(&program)
+        .args(words)
+        .args(["--config", &text(&dir.path().join("host.cfg"))])
+        .args(["--config", &text(&dir.path().join("peers.cfg"))])
+        .env_remove("BOHIO_CONFIG")
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the command runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let until = Instant::now() + DEADLINE;
+    loop {
+        let again = environment.describe().expect("described");
+        if again.state == State::Ready {
+            assert!(again.approval.is_none());
+            break;
+        }
+        assert!(
+            Instant::now() < until,
+            "the approved key is still {:?}: {:?}",
+            again.state,
+            again.detail
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
 
     // Nothing listens at a closed port: down.
     let mut closed = settings_for(&serving, &identity);
@@ -448,4 +499,11 @@ fn an_unpinned_node_a_missing_key_and_a_refused_key_are_said_in_describe() {
     let environment = Node::try_from(settings_for(&quiet, &identity)).expect("an environment");
     let described = environment.describe().expect("described");
     assert_eq!(described.state, State::Waiting, "{:?}", described.detail);
+    let approval = described.approval.expect("an approval to ask for");
+    assert_eq!(approval.client, client);
+    assert!(
+        described
+            .detail
+            .is_some_and(|words| words.contains(&approval.command))
+    );
 }
