@@ -62,3 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   served by a Bohío node, as an `environment` with a spawner, over its authenticated link). `ExecBridge`, `FilesBridge`
   and `TerminalBridge` turn any Bohío exec, files or terminal source into the host kind. A test holds the `bohio_*` and
   `host_*` table hashes, model schemas and shared words equal.
+
+### Changed
+
+- `NodeSettings::unpinned` is described as what it is: a setting off its default (a pin is required by default) that accepts whatever key the node proves and is logged as `non-default:`. The behaviour is unchanged.
+- `bohio`, `guatiao`, `cabuya`, `coqui-peer` and `coqui-transport` at their current revisions. Bohío names rsync's rolling checksum `rolling` and its transfer profile `small-host`.
