@@ -85,7 +85,7 @@ impl TerminalSource for Terminals<'_> {
         self.0
             .describe()?
             .terminal
-            .ok_or_else(|| agentic_host::unsupported("no terminals"))
+            .ok_or_else(|| ProviderError::unsupported("no terminals"))
     }
 
     fn open(&self, request: TerminalOpen) -> Result<Object<dyn Terminal>, ProviderError> {

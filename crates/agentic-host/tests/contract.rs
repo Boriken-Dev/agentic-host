@@ -193,7 +193,7 @@ impl TerminalSource for Scripted {
             }
             fn write(&self, data: &[u8]) -> Result<u64, ProviderError> {
                 if !self.writes {
-                    return Err(agentic_host::unsupported("no write"));
+                    return Err(ProviderError::unsupported("no write"));
                 }
                 let len = data.len() as u64;
                 Ok(if self.takes_all { len } else { len / 2 })
@@ -208,7 +208,7 @@ impl TerminalSource for Scripted {
                 if self.signals {
                     Ok(agentic_host::model::Delivery::new(true, false, None))
                 } else {
-                    Err(agentic_host::unsupported("no signal"))
+                    Err(ProviderError::unsupported("no signal"))
                 }
             }
         }
@@ -349,7 +349,7 @@ impl agentic_host::Environment for Bare {
                 "tried",
             ))
         } else {
-            Err(agentic_host::unsupported("no programs"))
+            Err(ProviderError::unsupported("no programs"))
         }
     }
 }
