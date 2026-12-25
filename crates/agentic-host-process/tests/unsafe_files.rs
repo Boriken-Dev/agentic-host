@@ -12,7 +12,8 @@ const ALLOWED: [(&str, &str); 3] = [
     (
         "guard.rs",
         "fork, pre_exec, dlsym(_Fork), close_range and pipe2: a guardian is made between fork and exec, where \
-         `std` offers no hook for a second process; `rustix` has no safe fork",
+         `std` offers no hook for a second process; `rustix` has no safe fork; poll, pidfd_open, kqueue, setpgid \
+         and sigprocmask: what it waits with there, where only system calls may be made",
     ),
     (
         "unix.rs",
