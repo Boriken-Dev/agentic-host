@@ -202,7 +202,14 @@ fn the_retry_is_what_makes_room_a_live_stream_holds_wait_and_without_it_the_prog
     let mut settings = NodeSettings::default();
     settings.open_retry = Interval::from_secs(0);
     let (_host, node) = node(NodeConfig::default(), &link, GRANT, settings);
-    let _held = node.start(pause(5)).expect("a program");
+    // The node's own calls end their streams a moment after they are answered; the held program starts once they have.
+    let held = (0..50).find_map(|_| {
+        node.start(pause(5)).ok().or_else(|| {
+            thread::sleep(Duration::from_millis(100));
+            None
+        })
+    });
+    let _held = held.expect("a program, once the node's own streams ended");
     let error = node
         .start(quick())
         .expect_err("no room, and no asking again");
