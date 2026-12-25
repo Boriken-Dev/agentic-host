@@ -123,7 +123,7 @@ fn fetch(forward: SocketAddr, which: u64) -> Result<(), String> {
             }
         }
         reads += 1;
-        if reads % 4 == 0 {
+        if reads.is_multiple_of(4) {
             thread::sleep(Duration::from_millis(1));
         }
     }
