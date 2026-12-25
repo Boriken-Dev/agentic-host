@@ -70,8 +70,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   memory the host wrote since. What a program leaves behind in its group is guarded as before.
 - `NodeSettings::unpinned` is described as what it is: a setting off its default (a pin is required by default) that accepts whatever key the node proves and is logged as `non-default:`. The behaviour is unchanged.
 - `bohio`, `guatiao`, `cabuya`, `coqui-peer` and `coqui-transport` at their current revisions. Bohío names rsync's rolling checksum `rolling` and its transfer profile `small-host`.
+- `bohio` at f06fba98 and `cabuya` at 22f5afe5: a TCP forward through a node keeps the end of a reply that both sides closed in order, and credit for what a stream has read goes back by half windows. A test forwards 1 MiB replies 200 times, one at a time and 8 at once, and compares them by hash.
 
 ### Fixed
 
+- `agentic-host-bohio`: a program, terminal or file stream the link or the node had no room for was told as `denied` ('the peer's grant lacks what this needs', for a node that was over a limit) or as the link being down (for a link that held as many streams as it allows), and the link was made again. It is now asked for again for `open_retry` (default `10s`) and, when no room comes, told as `BUSY` with "no room for another stream". Only those two refusals are told apart and tried again: a refusal for a grant is `denied` at once. A link that has `NoProgress` is no longer taken for a lost one.
 - `agentic-host-process`: a signal sent to a program's group (`signal_group`, a terminal's `Ctrl-C`) ended the guardian
   too, so a program that handles the signal ran on without one and outlived a killed host. A guardian blocks every signal.

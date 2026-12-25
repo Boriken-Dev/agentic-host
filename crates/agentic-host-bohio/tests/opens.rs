@@ -1,0 +1,184 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+//! What a host sees when it starts programs faster than a link lets streams begin or end: a program is a stream, so a
+//! link holds as many programs at once as its `max_streams`, and the node refuses an open past `max_pending_opens` (opens
+//! nothing has accepted yet) and `max_opens_per_minute`. A refusal for want of room is asked for again for `open_retry`
+//! and told as busy when it stays; a refusal for a grant is final and told as denied.
+//!
+//! The node is Bohío's own, served in this process over loopback TCP.
+
+#![forbid(unsafe_code)]
+
+#[path = "support/host.rs"]
+mod support_host;
+
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use agentic_host::Environment;
+use agentic_host::Interval;
+use agentic_host::guatiao::Status;
+use agentic_host::model::ExecStart;
+use agentic_host_bohio::{Node, NodeSettings};
+use bohio::config::{LinkConfig, NodeConfig};
+use bohio::policy::{Grant, Permission};
+use bohio_client::link::Settings;
+use support_host::Host;
+
+const SHELL: &str = if cfg!(windows) { "cmd" } else { "sh" };
+
+const GRANT: [Permission; 5] = [
+    Permission::Info,
+    Permission::FsRead,
+    Permission::FsWrite,
+    Permission::Exec,
+    Permission::Shell,
+];
+
+fn node(
+    config: NodeConfig,
+    link: &Settings,
+    grant: impl IntoIterator<Item = Permission>,
+    settings: NodeSettings,
+) -> (Host, Node) {
+    let host = Host::start(config);
+    let link = host.link_with(Grant::allowing(grant), link);
+    let node = Node::over(Arc::new(link), settings).expect("an environment");
+    (host, node)
+}
+
+fn quick() -> ExecStart {
+    ExecStart::script(SHELL, "exit 0")
+}
+
+fn pause(seconds: u32) -> ExecStart {
+    ExecStart::script(
+        SHELL,
+        if cfg!(windows) {
+            format!("ping -n {} 127.0.0.1 > nul", seconds + 1)
+        } else {
+            format!("sleep {seconds}")
+        },
+    )
+}
+
+#[test]
+fn a_burst_the_node_refuses_as_over_a_limit_starts_every_program_in_the_end() {
+    // The node takes 8 opens nothing has accepted yet; 40 clients at once are over that, and each is told "over a limit".
+    let (_host, node) = node(
+        NodeConfig::default(),
+        &Settings::default(),
+        GRANT,
+        NodeSettings::default(),
+    );
+    let node = Arc::new(node);
+    let failed: Vec<String> = thread::scope(|scope| {
+        let clients: Vec<_> = (0..40)
+            .map(|_| {
+                let node = Arc::clone(&node);
+                scope.spawn(move || match node.start(quick()) {
+                    Ok(process) => process.wait(30_000).err().map(|e| e.message().to_owned()),
+                    Err(error) => Some(format!("{:?}: {}", error.status, error.message())),
+                })
+            })
+            .collect();
+        clients
+            .into_iter()
+            .filter_map(|client| client.join().expect("a client"))
+            .collect()
+    });
+    assert!(failed.is_empty(), "{} of 40 failed: {failed:?}", failed.len());
+}
+
+#[test]
+fn a_program_past_the_streams_the_link_holds_starts_when_one_of_them_ends() {
+    // Three streams at once: the control stream the files calls keep and two programs. The third waits for room.
+    let mut link = Settings::default();
+    link.max_streams = 3;
+    let (_host, node) = node(NodeConfig::default(), &link, GRANT, NodeSettings::default());
+    let first = node.start(pause(1)).expect("the first program");
+    let second = node.start(pause(1)).expect("the second program");
+    let began = Instant::now();
+    let third = node
+        .start(quick())
+        .expect("the third program waits until a stream ends and then starts");
+    assert!(
+        began.elapsed() > Duration::from_millis(300),
+        "it had to wait for room: {:?}",
+        began.elapsed()
+    );
+    third.wait(30_000).expect("it ends");
+    first.wait(30_000).expect("it ends");
+    second.wait(30_000).expect("it ends");
+}
+
+#[test]
+fn room_that_does_not_come_is_told_as_busy_and_never_as_denied() {
+    let mut link = Settings::default();
+    link.max_streams = 3;
+    let mut settings = NodeSettings::default();
+    settings.open_retry = Interval::from_secs(1);
+    let (_host, node) = node(NodeConfig::default(), &link, GRANT, settings);
+    let _held: Vec<_> = (0..2)
+        .map(|_| node.start(pause(20)).expect("a program"))
+        .collect();
+    let began = Instant::now();
+    let error = node.start(quick()).expect_err("no room");
+    assert_eq!(error.status, Status::GUATIAO_ERR_BUSY, "{}", error.message());
+    assert!(error.message().contains("no room"), "{}", error.message());
+    assert!(!error.message().contains("denied"), "{}", error.message());
+    assert!(
+        began.elapsed() >= Duration::from_millis(800),
+        "it was asked for again: {:?}",
+        began.elapsed()
+    );
+}
+
+#[test]
+fn opens_a_minute_the_node_allows_are_told_as_busy_and_never_as_denied() {
+    let config = NodeConfig {
+        link: LinkConfig {
+            max_opens_per_minute: 6,
+            ..LinkConfig::default()
+        },
+        ..NodeConfig::default()
+    };
+    let mut settings = NodeSettings::default();
+    settings.open_retry = Interval::from_secs(1);
+    let (_host, node) = node(config, &Settings::default(), GRANT, settings);
+    let mut refused = Vec::new();
+    for _ in 0..12 {
+        match node.start(quick()) {
+            Ok(process) => {
+                process.wait(30_000).expect("it ends");
+            }
+            Err(error) => refused.push(error),
+        }
+    }
+    assert!(!refused.is_empty(), "the node's limit was met");
+    for error in &refused {
+        assert_eq!(error.status, Status::GUATIAO_ERR_BUSY, "{}", error.message());
+        assert!(!error.message().contains("denied"), "{}", error.message());
+    }
+}
+
+#[test]
+fn a_refusal_for_a_grant_is_told_as_denied_at_once_and_never_asked_for_again() {
+    let (_host, node) = node(
+        NodeConfig::default(),
+        &Settings::default(),
+        [Permission::Info, Permission::FsRead],
+        NodeSettings::default(),
+    );
+    let began = Instant::now();
+    let error = node.start(quick()).expect_err("the grant lacks exec");
+    assert!(error.message().contains("denied"), "{}", error.message());
+    assert!(
+        began.elapsed() < Duration::from_secs(5),
+        "it was not asked for again: {:?}",
+        began.elapsed()
+    );
+}

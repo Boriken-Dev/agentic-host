@@ -10,6 +10,8 @@ use agentic_host::guatiao::library::ProviderError;
 use agentic_host::unavailable;
 use bohio_client::Error;
 use bohio_proto::{ErrorBody, ErrorCode};
+use core::time::Duration;
+
 use coqui_transport::Failure;
 
 /// The node's text for the failures its answer code does not tell apart (a node's own wording, tested against one).
@@ -53,6 +55,8 @@ pub(crate) fn provider_error(error: &Error) -> ProviderError {
             word::DENIED,
             "the node would not open the stream: the peer's grant lacks what this needs",
         ),
+        // The link holds as many streams as it allows, or could not send in time: it is up, and the call may be made again.
+        Error::Transport(Failure::NoProgress) => crate::node::retry::no_room(Duration::ZERO),
         Error::Transport(Failure::Timeout) | Error::Timeout => {
             failure(word::IO, "the node did not answer in time")
         }
@@ -73,7 +77,7 @@ pub(crate) fn link_lost(error: &Error) -> bool {
     matches!(error, Error::Closed | Error::Link(_))
         || matches!(
             error,
-            Error::Transport(failure) if *failure != Failure::Permission && *failure != Failure::Timeout
+            Error::Transport(failure) if !matches!(failure, Failure::Permission | Failure::Timeout | Failure::NoProgress)
         )
 }
 
@@ -123,6 +127,7 @@ mod tests {
         assert!(link_lost(&Error::Closed));
         assert!(link_lost(&Error::Transport(Failure::PathLost)));
         assert!(!link_lost(&Error::Transport(Failure::Permission)));
+        assert!(!link_lost(&Error::Transport(Failure::NoProgress)));
         assert!(!link_lost(&Error::Timeout));
         assert!(!link_lost(&Error::Remote(ErrorBody::new(
             ErrorCode::NotFound,
