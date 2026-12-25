@@ -193,3 +193,23 @@ fn a_refusal_for_a_grant_is_told_as_denied_at_once_and_never_asked_for_again() {
         began.elapsed()
     );
 }
+
+#[test]
+fn the_retry_is_what_makes_room_a_live_stream_holds_wait_and_without_it_the_program_is_told_busy() {
+    // The streams held here are alive, not ended: the link has no room for another until one of them ends.
+    let mut link = Settings::default();
+    link.max_streams = 3;
+    let mut settings = NodeSettings::default();
+    settings.open_retry = Interval::from_secs(0);
+    let (_host, node) = node(NodeConfig::default(), &link, GRANT, settings);
+    let _held = node.start(pause(5)).expect("a program");
+    let error = node
+        .start(quick())
+        .expect_err("no room, and no asking again");
+    assert_eq!(
+        error.status,
+        Status::GUATIAO_ERR_BUSY,
+        "{}",
+        error.message()
+    );
+}
