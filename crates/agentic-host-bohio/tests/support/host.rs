@@ -1,0 +1,102 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+//! A node of Bohío served in this process on loopback TCP: the real listener, the real proof and sealed link, and every
+//! engine, with the peers and their grants held in memory. Each test starts its own and the node ends when it drops.
+
+#![allow(dead_code, reason = "each test binary uses some of these")]
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use bohio::config::{ListenConfig, NodeConfig};
+use bohio::listen::Listening;
+use bohio::node::{MemoryGrants, MemoryKeys, Node};
+use bohio::policy::Grant;
+use bohio_client::connect::Connection;
+use bohio_client::link::Settings;
+use cabuya::auth::{Identity, Method, Proof, Trust};
+use coqui_peer::PeerId;
+
+/// A running node, stopped and joined when dropped.
+pub struct Host {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+    address: SocketAddr,
+    id: PeerId,
+    keys: Arc<MemoryKeys>,
+    grants: Arc<MemoryGrants>,
+}
+
+impl Host {
+    /// A node with `config`, listening on a free loopback port.
+    pub fn start(config: NodeConfig) -> Self {
+        let identity = Identity::generate(Method::DEFAULT).expect("an identity");
+        let id = identity.peer_id();
+        let keys = Arc::new(MemoryKeys::new());
+        let grants = Arc::new(MemoryGrants::new());
+        let node = Arc::new(
+            Node::new(config.clone(), identity, keys.clone(), grants.clone())
+                .expect("the node is built")
+                .with_path(std::env::var_os("PATH").unwrap_or_default()),
+        );
+        let entry = ListenConfig {
+            endpoint: "tcp://127.0.0.1:0".to_owned(),
+            ..ListenConfig::default()
+        };
+        let (listening, bound) =
+            Listening::bind(&entry, &config.link.settings()).expect("the listener binds");
+        let address: SocketAddr = bound
+            .to_string()
+            .strip_prefix("tcp://")
+            .expect("a tcp endpoint")
+            .parse()
+            .expect("an address");
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread = thread::spawn({
+            let stop = Arc::clone(&stop);
+            move || {
+                let _ = node.serve_listening(&listening, &stop);
+            }
+        });
+        Self {
+            stop,
+            thread: Some(thread),
+            address,
+            id,
+            keys,
+            grants,
+        }
+    }
+
+    /// A new peer holding `grant`, linked to the node with the client's default settings.
+    pub fn link(&self, grant: Grant) -> Connection {
+        self.link_with(grant, &Settings::default())
+    }
+
+    /// As [`Host::link`], with the link settings `settings`.
+    pub fn link_with(&self, grant: Grant, settings: &Settings) -> Connection {
+        let identity = Identity::generate(Method::DEFAULT).expect("an identity");
+        self.keys.accept(identity.peer_id());
+        self.grants.set(identity.peer_id(), grant);
+        let proof = Proof::builder(identity)
+            .responders(Trust::pinned([self.id]))
+            .build()
+            .expect("a proof");
+        Connection::connect_tcp(self.address, Duration::from_secs(10), &proof, settings)
+            .expect("the link is up")
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}

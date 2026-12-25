@@ -63,6 +63,8 @@ guatiao = { workspace = true, features = ["provider", "load"] }
 guatiao-serde = { workspace = true, features = ["json"] }
 serde_json.workspace = true
 tempfile.workspace = true
+# A client socket with a small receive buffer, so the forward writes to a reader that cannot keep up.
+socket2 = "0.6"
 # The engines of a node, served in this process over memory channels for the node's tests.
 bohio = { workspace = true, features = ["node"] }
 bohio-client.workspace = true
@@ -94,4 +96,12 @@ required-features = ["serial"]
 
 [[test]]
 name = "node"
+required-features = ["node"]
+
+[[test]]
+name = "forward"
+required-features = ["node"]
+
+[[test]]
+name = "opens"
 required-features = ["node"]
