@@ -70,7 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   memory the host wrote since. What a program leaves behind in its group is guarded as before.
 - `NodeSettings::unpinned` is described as what it is: a setting off its default (a pin is required by default) that accepts whatever key the node proves and is logged as `non-default:`. The behaviour is unchanged.
 - `bohio`, `guatiao`, `cabuya`, `coqui-peer` and `coqui-transport` at their current revisions. Bohío names rsync's rolling checksum `rolling` and its transfer profile `small-host`.
-- `bohio` at f06fba98 and `cabuya` at 22f5afe5: a TCP forward through a node keeps the end of a reply that both sides closed in order, and credit for what a stream has read goes back by half windows. A test forwards 1 MiB replies 200 times, one at a time and 8 at once, and compares them by hash.
+- `bohio` at 25c7ff51, `cabuya` at 75a62bcd and `guatiao` at db837c57: a TCP forward through a node keeps the end of a reply that both sides closed in order, credit for what a stream has read goes back by half windows, and ended streams make room for new ones; a node and a provider program built on different guatiao wires refuse each other when they connect. A test forwards 1 MiB replies 200 times, one at a time and 8 at once, and compares them by hash.
 
 ### Fixed
 

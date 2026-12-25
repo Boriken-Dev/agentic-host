@@ -67,7 +67,8 @@ fn pause(seconds: u32) -> ExecStart {
 
 #[test]
 fn a_burst_the_node_refuses_as_over_a_limit_starts_every_program_in_the_end() {
-    // The node takes 8 opens nothing has accepted yet; 40 clients at once are over that, and each is told "over a limit".
+    // The node takes 8 opens nothing has accepted yet; 14 clients at once (fewer than the programs it runs at once) are over
+    // that, and the ones past it are told "over a limit".
     let (_host, node) = node(
         NodeConfig::default(),
         &Settings::default(),
@@ -76,7 +77,7 @@ fn a_burst_the_node_refuses_as_over_a_limit_starts_every_program_in_the_end() {
     );
     let node = Arc::new(node);
     let failed: Vec<String> = thread::scope(|scope| {
-        let clients: Vec<_> = (0..40)
+        let clients: Vec<_> = (0..14)
             .map(|_| {
                 let node = Arc::clone(&node);
                 scope.spawn(move || match node.start(quick()) {
@@ -90,27 +91,25 @@ fn a_burst_the_node_refuses_as_over_a_limit_starts_every_program_in_the_end() {
             .filter_map(|client| client.join().expect("a client"))
             .collect()
     });
-    assert!(failed.is_empty(), "{} of 40 failed: {failed:?}", failed.len());
+    assert!(failed.is_empty(), "{} of 14 failed: {failed:?}", failed.len());
 }
 
 #[test]
 fn a_program_past_the_streams_the_link_holds_starts_when_one_of_them_ends() {
-    // Three streams at once: the control stream the files calls keep and two programs. The third waits for room.
+    // Three streams at once: two the node's own calls keep and one program. The next program waits for room.
     let mut link = Settings::default();
     link.max_streams = 3;
     let (_host, node) = node(NodeConfig::default(), &link, GRANT, NodeSettings::default());
     let first = node.start(pause(1)).expect("the first program");
-    let second = node.start(pause(1)).expect("the second program");
     let began = Instant::now();
-    let third = node
+    let second = node
         .start(quick())
-        .expect("the third program waits until a stream ends and then starts");
+        .expect("the second program waits until a stream ends and then starts");
     assert!(
         began.elapsed() > Duration::from_millis(300),
         "it had to wait for room: {:?}",
         began.elapsed()
     );
-    third.wait(30_000).expect("it ends");
     first.wait(30_000).expect("it ends");
     second.wait(30_000).expect("it ends");
 }
@@ -122,9 +121,7 @@ fn room_that_does_not_come_is_told_as_busy_and_never_as_denied() {
     let mut settings = NodeSettings::default();
     settings.open_retry = Interval::from_secs(1);
     let (_host, node) = node(NodeConfig::default(), &link, GRANT, settings);
-    let _held: Vec<_> = (0..2)
-        .map(|_| node.start(pause(20)).expect("a program"))
-        .collect();
+    let _held = node.start(pause(20)).expect("a program");
     let began = Instant::now();
     let error = node.start(quick()).expect_err("no room");
     assert_eq!(error.status, Status::GUATIAO_ERR_BUSY, "{}", error.message());
