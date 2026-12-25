@@ -91,7 +91,11 @@ fn a_burst_the_node_refuses_as_over_a_limit_starts_every_program_in_the_end() {
             .filter_map(|client| client.join().expect("a client"))
             .collect()
     });
-    assert!(failed.is_empty(), "{} of 14 failed: {failed:?}", failed.len());
+    assert!(
+        failed.is_empty(),
+        "{} of 14 failed: {failed:?}",
+        failed.len()
+    );
 }
 
 #[test]
@@ -124,7 +128,12 @@ fn room_that_does_not_come_is_told_as_busy_and_never_as_denied() {
     let _held = node.start(pause(20)).expect("a program");
     let began = Instant::now();
     let error = node.start(quick()).expect_err("no room");
-    assert_eq!(error.status, Status::GUATIAO_ERR_BUSY, "{}", error.message());
+    assert_eq!(
+        error.status,
+        Status::GUATIAO_ERR_BUSY,
+        "{}",
+        error.message()
+    );
     assert!(error.message().contains("no room"), "{}", error.message());
     assert!(!error.message().contains("denied"), "{}", error.message());
     assert!(
@@ -157,7 +166,12 @@ fn opens_a_minute_the_node_allows_are_told_as_busy_and_never_as_denied() {
     }
     assert!(!refused.is_empty(), "the node's limit was met");
     for error in &refused {
-        assert_eq!(error.status, Status::GUATIAO_ERR_BUSY, "{}", error.message());
+        assert_eq!(
+            error.status,
+            Status::GUATIAO_ERR_BUSY,
+            "{}",
+            error.message()
+        );
         assert!(!error.message().contains("denied"), "{}", error.message());
     }
 }
