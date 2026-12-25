@@ -17,7 +17,7 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use agentic_host::files::word;
+use agentic_host::files::{failure, word};
 use agentic_host::guatiao::Status;
 use agentic_host::guatiao::library::ProviderError;
 use bohio_client::connect::Cause;
@@ -111,12 +111,9 @@ pub(crate) fn no_room(tried: Duration) -> ProviderError {
 
 /// The error of a call whose stream was open when the link stopped making progress: nothing says whether the node ran it.
 pub(crate) fn no_answer() -> ProviderError {
-    ProviderError::new(
-        Status::GUATIAO_ERR_BUSY,
-        &format!(
-            "{}: the node did not answer: the link made no progress after the stream was open",
-            word::IO
-        ),
+    failure(
+        word::IO,
+        "the node did not answer: the link made no progress after the stream was open",
     )
 }
 
@@ -222,7 +219,8 @@ mod tests {
         )
         .expect_err("no answer");
         assert_eq!(tries.get(), 1);
-        assert_eq!(error.status, Status::GUATIAO_ERR_BUSY);
+        // Nobody knows whether the program ran, so it is not the BUSY that says nothing did.
+        assert_ne!(error.status, Status::GUATIAO_ERR_BUSY);
         assert!(
             error.message().contains("did not answer"),
             "{}",

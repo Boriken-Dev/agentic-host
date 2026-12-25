@@ -53,7 +53,7 @@ pub(crate) fn provider_error(error: &Error) -> ProviderError {
             word::DENIED,
             "the node would not open the stream: the peer's grant lacks what this needs",
         ),
-        // The link made no progress: it is up, and nothing says the node ran the call, so it is not made again here.
+        // The link made no progress: it is up, and nothing says whether the node ran the call, so it is not BUSY.
         Error::Transport(Failure::NoProgress) => crate::node::retry::no_answer(),
         Error::Transport(Failure::Timeout) | Error::Timeout => {
             failure(word::IO, "the node did not answer in time")
