@@ -65,5 +65,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `agentic-host-process`: a program's guardian (Unix) ends once no process of the program's group is left, not only with
+  the host: a host that lives on kept one process for every program that had ended by itself, each holding a copy of the
+  memory the host wrote since. What a program leaves behind in its group is guarded as before.
 - `NodeSettings::unpinned` is described as what it is: a setting off its default (a pin is required by default) that accepts whatever key the node proves and is logged as `non-default:`. The behaviour is unchanged.
 - `bohio`, `guatiao`, `cabuya`, `coqui-peer` and `coqui-transport` at their current revisions. Bohío names rsync's rolling checksum `rolling` and its transfer profile `small-host`.
+
+### Fixed
+
+- `agentic-host-process`: a signal sent to a program's group (`signal_group`, a terminal's `Ctrl-C`) ended the guardian
+  too, so a program that handles the signal ran on without one and outlived a killed host. A guardian blocks every signal.

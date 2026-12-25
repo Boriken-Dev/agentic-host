@@ -32,6 +32,9 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 GUATIAO_WRITE_HEADER=1 cargo test -p agentic-host --test kinds   # after a change to a kind, with the pinned hashes
 ```
 
+`agentic-host-process`'s guardian tests kill hosts at every step of a start, 200 for each of two tests;
+`AGENTIC_HOST_TEST_GUARD_KILLS=5000` kills that many. They read the process table with `ps`.
+
 Each provider's tests run the suites against a stand-in of its client (a script) and, where the real target is named, against it:
 `AGENTIC_HOST_TEST_ADB_SERIAL` (a device or Waydroid, never a phone; `AGENTIC_HOST_TEST_ADB`), `AGENTIC_HOST_TEST_CONTAINER`
 (a throwaway container; `AGENTIC_HOST_TEST_ENGINE`), `qemu-ga` (started on a private socket when installed;
