@@ -7,7 +7,12 @@
 //! max_pending_opens`, `max_streams`, `max_per_protocol` or `max_opens_per_minute`), which the stream reports as a
 //! refusal of its grant but whose cause says otherwise. Those are tried again for `open_retry`; every other error,
 //! a refusal for a grant included, is final at once.
+//!
+//! A program may already run once the stream is open, so a retry must never follow an open that worked: `NoProgress`
+//! after one means the node did not answer, not that there was no room, and is told so and not tried again. Only the
+//! node's "over a limit" refusal, which comes before anything runs, is asked for again after an open that worked.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -23,16 +28,18 @@ use coqui_transport::Failure;
 use crate::node::error::provider_error;
 
 /// An `Open` that keeps why the last stream it opened ended, beside the stream the caller holds.
-struct Watching<'a> {
+pub(crate) struct Watching<'a> {
     link: &'a dyn Open,
     cause: Mutex<Cause>,
+    /// Whether the link opened a stream in this attempt.
+    opened: AtomicBool,
 }
 
 impl Watching<'_> {
     /// Whether `error` is a refusal for want of room, which the same call may not meet a moment later.
     fn no_room(&self, error: &Error) -> bool {
         match error {
-            Error::Transport(Failure::NoProgress) => true,
+            Error::Transport(Failure::NoProgress) => !self.opened.load(Ordering::SeqCst),
             Error::Transport(Failure::Permission) => self
                 .cause
                 .lock()
@@ -47,6 +54,7 @@ impl Open for Watching<'_> {
     fn open(&self, protocol: &str, metadata: &[u8]) -> Result<Box<dyn LinkStream>, Error> {
         let (stream, cause) = self.link.open_cause(protocol, metadata)?;
         *self.cause.lock().unwrap_or_else(PoisonError::into_inner) = cause;
+        self.opened.store(true, Ordering::SeqCst);
         Ok(stream)
     }
 
@@ -56,7 +64,9 @@ impl Open for Watching<'_> {
         metadata: &[u8],
         options: &OpenOptions,
     ) -> Result<Box<dyn LinkStream>, Error> {
-        self.link.open_with(protocol, metadata, options)
+        let stream = self.link.open_with(protocol, metadata, options)?;
+        self.opened.store(true, Ordering::SeqCst);
+        Ok(stream)
     }
 
     fn bulk_window(&self) -> Option<u32> {
@@ -72,7 +82,10 @@ impl Open for Watching<'_> {
         protocol: &str,
         metadata: &[u8],
     ) -> Result<(Box<dyn LinkStream>, Cause), Error> {
-        self.link.open_cause(protocol, metadata)
+        let (stream, cause) = self.link.open_cause(protocol, metadata)?;
+        *self.cause.lock().unwrap_or_else(PoisonError::into_inner) = cause.clone();
+        self.opened.store(true, Ordering::SeqCst);
+        Ok((stream, cause))
     }
 
     fn relink_wait(&self) -> Option<Duration> {
@@ -96,12 +109,23 @@ pub(crate) fn no_room(tried: Duration) -> ProviderError {
     )
 }
 
+/// The error of a call whose stream was open when the link stopped making progress: nothing says whether the node ran it.
+pub(crate) fn no_answer() -> ProviderError {
+    ProviderError::new(
+        Status::GUATIAO_ERR_BUSY,
+        &format!(
+            "{}: the node did not answer: the link made no progress after the stream was open",
+            word::IO
+        ),
+    )
+}
+
 /// Runs `attempt` on `link`, again while the refusal is for want of room and `wait` has not passed, with a pause that
 /// doubles from 50 ms to 1 s and is moved by up to half of itself. Zero `wait` tries once.
 pub(crate) fn retried<T>(
     link: &dyn Open,
     wait: Duration,
-    mut attempt: impl FnMut(&dyn Open) -> Result<T, Error>,
+    mut attempt: impl FnMut(&Watching<'_>) -> Result<T, Error>,
 ) -> Result<T, ProviderError> {
     let began = Instant::now();
     let mut pause = Duration::from_millis(50);
@@ -109,6 +133,7 @@ pub(crate) fn retried<T>(
         let watching = Watching {
             link,
             cause: Mutex::new(Cause::unknown()),
+            opened: AtomicBool::new(false),
         };
         match attempt(&watching) {
             Ok(done) => return Ok(done),
@@ -180,6 +205,30 @@ mod tests {
         .expect_err("a lost link");
         assert_eq!(tries.get(), 1);
         assert!(lost.message().contains("down"), "{}", lost.message());
+    }
+
+    #[test]
+    fn no_progress_after_an_open_that_worked_is_not_tried_again_and_says_the_node_did_not_answer() {
+        let tries = Cell::new(0);
+        let error = retried(
+            &Nothing,
+            Duration::from_secs(5),
+            |link| -> Result<(), Error> {
+                tries.set(tries.get() + 1);
+                // The stream was open: the program may be running.
+                link.opened.store(true, Ordering::SeqCst);
+                Err(Error::Transport(Failure::NoProgress))
+            },
+        )
+        .expect_err("no answer");
+        assert_eq!(tries.get(), 1);
+        assert_eq!(error.status, Status::GUATIAO_ERR_BUSY);
+        assert!(
+            error.message().contains("did not answer"),
+            "{}",
+            error.message()
+        );
+        assert!(!error.message().contains("no room"), "{}", error.message());
     }
 
     #[test]
