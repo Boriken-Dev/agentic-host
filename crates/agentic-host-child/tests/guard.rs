@@ -381,7 +381,10 @@ fn a_state_directory_that_cannot_be_written_is_said_before_the_program_runs() {
     let exit = process.wait(10_000).expect("a wait").expect("it ended");
     assert_eq!(exit.code, Some(126), "{exit:?}");
     let err = String::from_utf8_lossy(&read_all(&*process, STDERR)).into_owned();
-    assert!(err.contains("cannot write"), "{err}");
+    assert!(
+        err.contains("cannot write") && err.contains("state_dir"),
+        "{err}"
+    );
     assert!(read_all(&*process, STDOUT).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }

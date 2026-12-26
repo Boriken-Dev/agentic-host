@@ -74,7 +74,8 @@ that cannot work (zero where it could never succeed is refused, naming the key).
 `tests/conformance.rs` runs the exec and files suites over a stand-in engine (a shell script that runs `exec` with the
 local programs; Unix) and, when `AGENTIC_HOST_TEST_CONTAINER` names a throwaway running container, over it
 (`AGENTIC_HOST_TEST_ENGINE` names the engine, `AGENTIC_HOST_TEST_REQUIRE_CONTAINER=1` makes a missing container a
-failure). Over the real container the guard's suite also runs: a cancel, a signal by `pid`, a program that ignores
+failure). `AGENTIC_HOST_TEST_READONLY_CONTAINER` names a second one, read-only with no writable `/tmp` and a writable
+`/state` (`podman run --read-only --read-only-tmpfs=false -v /state IMAGE sleep 100000`). Over the real container the guard's suite also runs: a cancel, a signal by `pid`, a program that ignores
 `TERM`, a time limit, 0, 3 and a signal as exit statuses, 10 MiB of output, a program that closes its input and runs
 on quiet, no terminal, interrupt and quit, no file of the guard left, and a host process killed with SIGKILL after it started a program
 (the test program runs itself as that host). The container needs `sh`, `tr`, `head`, `yes` and `/proc` for it.
@@ -84,5 +85,6 @@ on quiet, no terminal, interrupt and quit, no file of the guard left, and a host
 - A rootless Podman client run as another user than the container's owner cannot see the container.
 - `-i` keeps the client's input open: a program that reads input does not end until `close_input`.
 - A container whose image has no `sh` runs programs with `guard = false`; a state directory the program's user cannot write
-  ends a start with 126 and a line on standard error (`cannot write`) before the program runs.
+  ends a start with 126 and a line on standard error (`cannot write …: set state_dir to …`) before the program runs;
+  `start` itself succeeds. A read-only container needs `state_dir` on a writable mount.
 - A host killed before this version left no guard behind; what it left running in a container is not looked for.

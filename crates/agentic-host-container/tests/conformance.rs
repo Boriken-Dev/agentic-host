@@ -8,7 +8,8 @@
 //! Two targets. A stand-in engine (a script that answers `inspect` and runs `exec` lines with the local programs)
 //! runs everywhere there is a POSIX shell. A real container runs when `AGENTIC_HOST_TEST_CONTAINER` names a
 //! throwaway one; `AGENTIC_HOST_TEST_ENGINE` names the engine (`podman`) and
-//! `AGENTIC_HOST_TEST_REQUIRE_CONTAINER=1` makes a missing container a failure.
+//! `AGENTIC_HOST_TEST_REQUIRE_CONTAINER=1` makes a missing container a failure. One test needs a second container,
+//! named by `AGENTIC_HOST_TEST_READONLY_CONTAINER`: its file system read-only, `/tmp` included, and `/state` writable.
 
 use std::time::{Duration, Instant};
 
@@ -679,15 +680,23 @@ fn guard_suite(target: &Target) {
 }
 
 fn unwritable_state(target: &Target) {
-    let settings = ContainerSettings {
+    unwritable_state_at(&ContainerSettings {
         state_dir: Some("/agentic-host-no-such-directory".into()),
         ..target.settings.clone()
-    };
-    let exec = built::<dyn ExecSource>(&settings);
+    });
+}
+
+/// A start under `settings`, whose state directory cannot be written, ends before the program with a line that says so.
+fn unwritable_state_at(settings: &ContainerSettings) {
+    let exec = built::<dyn ExecSource>(settings);
     let (out, err, exit) = run(&*exec, script("echo ran"));
     assert_eq!(exit.code, Some(126), "{exit:?}");
     assert!(out.is_empty(), "the program did not run");
-    assert!(String::from_utf8_lossy(&err).contains("cannot write"));
+    let err = String::from_utf8_lossy(&err);
+    assert!(
+        err.contains("cannot write") && err.contains("state_dir"),
+        "the error names the setting: {err}"
+    );
 }
 
 fn without_the_guard(target: &Target) {
@@ -746,6 +755,47 @@ fn a_real_container_without_the_guard_lacks_signals() {
     if let Some(target) = real_target("without") {
         without_the_guard(&target);
     }
+}
+
+/// `podman run --read-only --read-only-tmpfs=false -v /state IMAGE sleep 100000` makes such a container (`docker run`
+/// takes the same words without `--read-only-tmpfs`).
+#[test]
+fn a_real_read_only_container_names_state_dir_and_works_with_a_writable_one() {
+    let Ok(container) = std::env::var("AGENTIC_HOST_TEST_READONLY_CONTAINER") else {
+        assert!(
+            std::env::var("AGENTIC_HOST_TEST_REQUIRE_CONTAINER").is_err(),
+            "AGENTIC_HOST_TEST_REQUIRE_CONTAINER is set and AGENTIC_HOST_TEST_READONLY_CONTAINER names no container"
+        );
+        eprintln!("skipped: AGENTIC_HOST_TEST_READONLY_CONTAINER names no container");
+        return;
+    };
+    let Some(mut target) = real_target("readonly") else {
+        return;
+    };
+    target.settings.container = Some(container);
+
+    // The default state directory is `/tmp`, which this container cannot write.
+    unwritable_state_at(&target.settings);
+
+    target.settings.state_dir = Some("/state".to_owned());
+    let exec = built::<dyn ExecSource>(&target.settings);
+    let scan = built::<dyn ExecSource>(&unguarded(&target));
+    let (out, err, exit) = run(&*exec, script("echo ran"));
+    assert_eq!(String::from_utf8_lossy(&err), "");
+    assert_eq!(String::from_utf8_lossy(&out).trim(), "ran");
+    assert_eq!(exit.code, Some(0));
+    // The guard does its work from there.
+    let process = exec
+        .start(script("sleep 4801 & sleep 4802 & wait"))
+        .expect("it starts");
+    let both = || running_on(&*scan, "sleep 4801") + running_on(&*scan, "sleep 4802");
+    until("both sleepers run", || both() == 2);
+    process.kill().expect("a kill");
+    until("both sleepers are gone", || both() == 0);
+    until("no file of the guard is left", || {
+        let (out, _, _) = run(&*scan, script("ls /state"));
+        out.is_empty()
+    });
 }
 
 /// The host of the next test, run as a process of its own: it starts a program and waits to be killed.

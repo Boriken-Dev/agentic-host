@@ -80,7 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   that dies (SIGKILL included) has the group ended within seconds by a keeper holding a pipe. `describe` now offers
   `signals` and `kill_tree`; the program's streams, status and (absent) terminal are as they were, and a program a signal ended
   still ends 128 plus the signal. Needs `sh` and a writable `state_dir` (`/tmp`) in the container, and `setsid` only where the engine
-  does not start a command as a group's leader. `guard = false` runs programs as before. `ContainerSettings` gains `guard`,
+  does not start a command as a group's leader; where `state_dir` cannot be written the program does not run, and the
+  start ends 126 with a line on standard error naming the setting. `guard = false` runs programs as before. `ContainerSettings` gains `guard`,
   `state_dir` and `inside_wait`. What a host killed earlier left running is not looked for.
 - `agentic-host-child`: `Guard`, `CliExec::guarded` and `Client::{guard, exec_command_behind, inside_command}` (the
   client's way to end what it started on its machine); `Client` implementors have defaults for the new methods.

@@ -31,7 +31,7 @@ use crate::{Child, Client, Pump, capture, start_failure};
 /// each command as the leader of its own group; where one does not, `setsid` makes it one without a new process
 /// (a `setsid` that already leads a group would fork and lose the status, hence the test).
 const WRAPPER: &str = r#"f="$1/ah-$2"; shift 2
-( echo "$$" > "$f" ) 2>/dev/null || { echo "agentic-host: cannot write $f: name a directory the program's user may write" >&2; exit 126; }
+( echo "$$" > "$f" ) 2>/dev/null || { echo "agentic-host: cannot write $f: set state_dir to a directory the program's user may write" >&2; exit 126; }
 if kill -0 -"$$" 2>/dev/null || ! command -v setsid >/dev/null 2>&1; then exec "$@"; fi
 exec setsid "$@"
 "#;
