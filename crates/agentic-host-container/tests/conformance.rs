@@ -91,7 +91,11 @@ esac
     }
 }
 
-fn real_target() -> Option<Target> {
+/// How long a test waits for one thing a container does. A loaded engine takes seconds over one `exec`; every
+/// program a test ends sleeps far longer than this.
+const PATIENCE: Duration = Duration::from_secs(90);
+
+fn real_target(name: &str) -> Option<Target> {
     let Ok(container) = std::env::var("AGENTIC_HOST_TEST_CONTAINER") else {
         assert!(
             std::env::var("AGENTIC_HOST_TEST_REQUIRE_CONTAINER").is_err(),
@@ -103,11 +107,15 @@ fn real_target() -> Option<Target> {
     let settings = ContainerSettings {
         container: Some(container),
         engine: std::env::var("AGENTIC_HOST_TEST_ENGINE").ok(),
+        kill_wait: agentic_host::Interval::from_secs(60),
+        inside_wait: agentic_host::Interval::from_secs(60),
+        probe_timeout: agentic_host::Interval::from_secs(60),
+        files_deadline: agentic_host::Interval::from_secs(180),
         ..ContainerSettings::default()
     };
     Some(Target {
         settings,
-        scratch: format!("/tmp/agentic-host-container-{}", std::process::id()),
+        scratch: format!("/tmp/agentic-host-container-{name}-{}", std::process::id()),
         real: true,
     })
 }
@@ -150,7 +158,7 @@ fn drain(process: &dyn Process, input: &[u8]) -> (Vec<u8>, Vec<u8>, TerminalExit
                 process.close_input().expect("input closes");
             });
         }
-        let until = Instant::now() + Duration::from_secs(60);
+        let until = Instant::now() + PATIENCE;
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let mut buffer = vec![0_u8; 32 * 1024];
         let mut ended = [false, false];
@@ -174,8 +182,16 @@ fn drain(process: &dyn Process, input: &[u8]) -> (Vec<u8>, Vec<u8>, TerminalExit
     })
 }
 
+/// The settings of `target` with no guard: the set-up and the clean-up of a test run where its state directory is not.
+fn unguarded(target: &Target) -> ContainerSettings {
+    ContainerSettings {
+        guard: false,
+        ..target.settings.clone()
+    }
+}
+
 fn prepare(target: &Target) {
-    let exec = built::<dyn ExecSource>(&target.settings);
+    let exec = built::<dyn ExecSource>(&unguarded(target));
     let (_, _, exit) = run(
         &*exec,
         script(&format!("rm -rf '{0}' && mkdir -p '{0}'", target.scratch)),
@@ -184,8 +200,17 @@ fn prepare(target: &Target) {
 }
 
 fn cleanup(target: &Target) {
-    let exec = built::<dyn ExecSource>(&target.settings);
+    let exec = built::<dyn ExecSource>(&unguarded(target));
     let _ = run(&*exec, script(&format!("rm -rf '{}'", target.scratch)));
+}
+
+/// The suites' own waits, patient with a real engine.
+fn suite_settings(target: &Target) -> ContractSettings {
+    let mut settings = ContractSettings::default();
+    if target.real {
+        settings.slack = Duration::from_secs(30);
+    }
+    settings
 }
 
 fn exec_suite(target: &Target) {
@@ -193,7 +218,7 @@ fn exec_suite(target: &Target) {
     contract::exec(
         &*exec,
         &script("echo agentic-host"),
-        &ContractSettings::default(),
+        &suite_settings(target),
     );
     let info = exec.describe().expect("it describes itself");
     assert_eq!(info.provider, "container");
@@ -205,10 +230,12 @@ fn exec_suite(target: &Target) {
         "cwd",
         "env",
         "exit_status",
+        "signals",
+        "kill_tree",
     ] {
         assert!(info.offers(word), "{word}: {info:?}");
     }
-    for word in ["signals", "kill_tree", "listed"] {
+    for word in ["listed", "x11_forward"] {
         assert!(info.lacks(word), "{word}: {info:?}");
     }
 }
@@ -216,7 +243,7 @@ fn exec_suite(target: &Target) {
 fn files_suite(target: &Target) {
     prepare(target);
     let files = built::<dyn FilesSource>(&target.settings);
-    contract::files(&*files, &target.scratch, &ContractSettings::default());
+    contract::files(&*files, &target.scratch, &suite_settings(target));
     let info = files.describe().expect("it describes itself");
     assert_eq!(info.provider, "container");
     assert!(info.offers("read") && info.offers("write"), "{info:?}");
@@ -270,11 +297,11 @@ fn behaviour(target: &Target) {
     assert!(exec.start(ExecStart::argv(["ls"]).listed(true)).is_err());
 
     // A running program is ended, and the client is collected within the bound.
-    let process = exec.start(script("sleep 60")).expect("sleep starts");
+    let process = exec.start(script("sleep 600")).expect("sleep starts");
     let started = Instant::now();
     let exit = process.kill().expect("a kill");
     assert!(
-        started.elapsed() < Duration::from_secs(10),
+        started.elapsed() < PATIENCE,
         "the kill took {:?}",
         started.elapsed()
     );
@@ -285,17 +312,12 @@ fn behaviour(target: &Target) {
         let process = exec
             .start(script("sleep 4242 & sleep 4243"))
             .expect("the sleepers start");
-        std::thread::sleep(Duration::from_secs(2));
-        let (_, _, here) = run(
-            &*exec,
-            script("pgrep -f 'sleep 424[23]' > /dev/null || ps | grep -q 'sleep 424[23]'"),
-        );
-        assert_eq!(here.code, Some(0), "the sleepers run on the target");
+        let both =
+            |exec: &dyn ExecSource| running_on(exec, "sleep 4242") + running_on(exec, "sleep 4243");
+        until("the sleepers run on the target", || both(&*exec) == 2);
         process.kill().expect("a kill");
         std::thread::sleep(Duration::from_secs(2));
-        let (_, _, left) = run(&*exec, script("pgrep -f 'sleep 424[23]' > /dev/null"));
-        let gone = left.code != Some(0);
-        let _ = run(&*exec, script("pkill -f 'sleep 424[23]'; true"));
+        let gone = both(&*exec) == 0;
         let offers = exec
             .describe()
             .expect("it describes itself")
@@ -405,21 +427,405 @@ fn a_value_that_cannot_work_is_refused_when_the_provider_is_built() {
 
 #[test]
 fn a_real_container_passes_the_exec_suite() {
-    if let Some(target) = real_target() {
+    if let Some(target) = real_target("exec") {
         exec_suite(&target);
     }
 }
 
 #[test]
 fn a_real_container_passes_the_files_suite() {
-    if let Some(target) = real_target() {
+    if let Some(target) = real_target("files") {
         files_suite(&target);
     }
 }
 
 #[test]
 fn a_real_container_behaves() {
-    if let Some(target) = real_target() {
+    if let Some(target) = real_target("behaviour") {
         behaviour(&target);
     }
+}
+
+// What a program's end, a signal and the host's death do to it inside the container.
+
+/// The processes of the target whose whole command line is `program` (a `sleep` and a number): its own, not the
+/// shells whose script names it.
+fn running_on(exec: &dyn ExecSource, program: &str) -> usize {
+    let (head, tail) = program.split_at(program.len() - 2);
+    let scan = ExecStart::argv([
+        "sh",
+        "-c",
+        r#"n=0; for p in /proc/[0-9]*; do c=$(tr '\0' ' ' < $p/cmdline 2>/dev/null); case "$c" in "$1$2 ") n=$((n+1));; esac; done; echo $n"#,
+        "scan",
+        head,
+        tail,
+    ]);
+    let (out, _, exit) = run(exec, scan);
+    assert_eq!(exit.code, Some(0));
+    String::from_utf8_lossy(&out)
+        .trim()
+        .parse()
+        .expect("a count")
+}
+
+fn until(what: &str, mut done: impl FnMut() -> bool) {
+    let limit = Instant::now() + PATIENCE;
+    while !done() {
+        assert!(Instant::now() < limit, "{what}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn read_out(process: &dyn Process, stream: u8) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut buffer = vec![0_u8; 64 * 1024];
+    loop {
+        match usize::try_from(process.read(stream, &mut buffer, 50).expect("a read")) {
+            Ok(count) => out.extend_from_slice(&buffer[..count]),
+            Err(_) => return out,
+        }
+    }
+}
+
+/// The target with a state directory of its own inside its scratch directory.
+fn guarded_target(mut target: Target) -> Target {
+    target.settings.state_dir = Some(format!("{}/state", target.scratch));
+    target
+}
+
+fn prepare_state(target: &Target) {
+    prepare(target);
+    let exec = built::<dyn ExecSource>(&unguarded(target));
+    let (_, _, exit) = run(
+        &*exec,
+        script(&format!("mkdir -p '{}/state'", target.scratch)),
+    );
+    assert_eq!(exit.code, Some(0));
+}
+
+fn files_left(target: &Target) -> String {
+    let exec = built::<dyn ExecSource>(&unguarded(target));
+    let (out, _, exit) = run(
+        &*exec,
+        script(&format!(
+            "n=0; for f in '{}'/state/ah-*; do [ -e \"$f\" ] && n=$((n+1)); done; echo $n",
+            target.scratch
+        )),
+    );
+    assert_eq!(exit.code, Some(0));
+    String::from_utf8_lossy(&out).trim().to_owned()
+}
+
+fn guard_suite(target: &Target) {
+    prepare_state(target);
+    let exec = built::<dyn ExecSource>(&target.settings);
+    let scan = built::<dyn ExecSource>(&unguarded(target));
+
+    // An ordinary cancel ends the program and what it started.
+    let process = exec
+        .start(script("sleep 4701 & sleep 4702 & wait"))
+        .expect("it starts");
+    until("both sleepers run", || {
+        running_on(&*scan, "sleep 4701") + running_on(&*scan, "sleep 4702") == 2
+    });
+    let started = Instant::now();
+    let exit = process.kill().expect("a kill");
+    assert!(started.elapsed() < PATIENCE, "{:?}", started.elapsed());
+    assert!(exit.code == Some(137) || exit.signal == Some(9), "{exit:?}");
+    until("both sleepers are gone", || {
+        running_on(&*scan, "sleep 4701") + running_on(&*scan, "sleep 4702") == 0
+    });
+    assert_eq!(process.kill().expect("a second kill"), exit);
+
+    // A signal by the program's id: the program traps it, runs its handler and ends with its own status.
+    let process = exec
+        .start(script("trap 'echo got; exit 5' TERM; sleep 4703 & wait"))
+        .expect("it starts");
+    until("it runs", || running_on(&*scan, "sleep 4703") == 1);
+    let pid = process.pid().expect("an id").expect("there is one");
+    let (_, _, alive) = run(&*exec, script(&format!("kill -0 {pid}")));
+    assert_eq!(alive.code, Some(0), "pid {pid} is a process of the target");
+    assert!(
+        !process
+            .signal("no-such-signal")
+            .expect("an answer")
+            .delivered
+    );
+    let sent = process.signal("terminate").expect("sent");
+    assert!(sent.delivered && !sent.ended, "{sent:?}");
+    let exit = process.wait(90_000).expect("a wait").expect("it ended");
+    assert_eq!(exit.code, Some(5), "{exit:?}");
+    assert!(String::from_utf8_lossy(&read_out(&*process, STDOUT)).contains("got"));
+    until("the sleeper is gone", || {
+        running_on(&*scan, "sleep 4703") == 0
+    });
+
+    // A program that ignores SIGTERM is not ended by it, and is by a kill.
+    let process = exec
+        .start(script("trap '' TERM; sleep 4704 & sleep 4705; echo late"))
+        .expect("it starts");
+    until("both run", || {
+        running_on(&*scan, "sleep 4704") + running_on(&*scan, "sleep 4705") == 2
+    });
+    assert!(process.signal("terminate").expect("sent").delivered);
+    assert!(
+        process.wait(1_500).expect("a wait").is_none(),
+        "it ignores SIGTERM"
+    );
+    let sent = process.signal("kill").expect("sent");
+    assert!(sent.delivered && sent.ended, "{sent:?}");
+    let exit = process.wait(90_000).expect("a wait").expect("it ended");
+    assert!(exit.code == Some(137) || exit.signal == Some(9), "{exit:?}");
+    until("both are gone", || {
+        running_on(&*scan, "sleep 4704") + running_on(&*scan, "sleep 4705") == 0
+    });
+
+    // A time limit is a kill the caller asks for after the deadline.
+    let process = exec
+        .start(script("sleep 4706 & sleep 4707; echo never"))
+        .expect("it starts");
+    until("both run", || {
+        running_on(&*scan, "sleep 4706") + running_on(&*scan, "sleep 4707") == 2
+    });
+    let captured = agentic_host_child::capture(&*process, Some(Duration::from_secs(2)), 1024)
+        .expect("capture");
+    assert!(captured.exit.is_none(), "{captured:?}");
+    until("both are gone", || {
+        running_on(&*scan, "sleep 4706") + running_on(&*scan, "sleep 4707") == 0
+    });
+
+    // What a program's end is: 0, 3 and a signal.
+    for (text, code) in [("exit 0", 0), ("exit 3", 3)] {
+        let (_, _, exit) = run(&*exec, script(text));
+        assert_eq!(exit.code, Some(code), "{text}");
+    }
+    let (_, _, exit) = run(&*exec, script("kill -KILL $$"));
+    assert!(exit.code == Some(137) || exit.signal == Some(9), "{exit:?}");
+
+    // Interrupt and quit reach a program: it ignores what it would ignore with no guard, and no more.
+    for (name, number) in [("interrupt", 2), ("quit", 3)] {
+        let process = exec
+            .start(ExecStart::argv(["sleep", "4708"]))
+            .expect("it starts");
+        until("it runs", || running_on(&*scan, "sleep 4708") == 1);
+        assert!(process.signal(name).expect("sent").delivered);
+        let exit = process.wait(90_000).expect("a wait").expect("it ended");
+        assert!(
+            exit.code == Some(128 + number) || exit.signal == Some(number),
+            "{name}: {exit:?}"
+        );
+    }
+    let ignored = || script("grep SigIgn /proc/self/status");
+    assert_eq!(
+        String::from_utf8_lossy(&run(&*exec, ignored()).0),
+        String::from_utf8_lossy(&run(&*scan, ignored()).0)
+    );
+
+    // Nothing is said on standard error for a program a signal ended.
+    let (_, err, _) = run(&*exec, script("kill -KILL $$"));
+    assert_eq!(String::from_utf8_lossy(&err), "");
+
+    // 10 MiB of output arrive whole and in order, standard error apart.
+    let process = exec
+        .start(script(
+            "echo to-err >&2; yes 0123456789abcdef | head -c 10485760",
+        ))
+        .expect("it starts");
+    let (out, err) = std::thread::scope(|scope| {
+        let err = scope.spawn(|| read_out(&*process, STDERR));
+        let out = read_out(&*process, STDOUT);
+        (out, err.join().expect("the reader"))
+    });
+    let expected: Vec<u8> = "0123456789abcdef\n"
+        .bytes()
+        .cycle()
+        .take(10_485_760)
+        .collect();
+    assert!(out == expected, "{} bytes of 10485760", out.len());
+    assert_eq!(String::from_utf8_lossy(&err).trim(), "to-err");
+    assert_eq!(
+        process.wait(90_000).expect("a wait").expect("ended").code,
+        Some(0)
+    );
+
+    // A program that closes its own standard input and then runs on, quiet, is left alone.
+    let mut request = script("exec 0<&-; sleep 6; echo still-here");
+    request.stdin = true;
+    let process = exec.start(request).expect("it starts");
+    assert!(process.wait(3_000).expect("a wait").is_none(), "it runs on");
+    assert_eq!(read_out(&*process, STDOUT), b"still-here\n");
+    assert_eq!(
+        process.wait(90_000).expect("a wait").expect("ended").code,
+        Some(0)
+    );
+
+    // It is not on a terminal: its three streams are pipes, as they were.
+    let mut request = script("if [ -t 0 ] || [ -t 1 ] || [ -t 2 ]; then exit 1; fi");
+    request.stdin = true;
+    let (_, _, exit) = run(&*exec, request);
+    assert_eq!(
+        exit.code,
+        Some(0),
+        "a program of the container has no terminal"
+    );
+    assert!(!matches!(
+        registry().offer::<dyn agentic_host::TerminalSource>("container"),
+        Some(Ok(_))
+    ));
+
+    // Nothing is left of the ones that ended.
+    assert_eq!(files_left(target), "0");
+    cleanup(target);
+}
+
+fn unwritable_state(target: &Target) {
+    let settings = ContainerSettings {
+        state_dir: Some("/agentic-host-no-such-directory".into()),
+        ..target.settings.clone()
+    };
+    let exec = built::<dyn ExecSource>(&settings);
+    let (out, err, exit) = run(&*exec, script("echo ran"));
+    assert_eq!(exit.code, Some(126), "{exit:?}");
+    assert!(out.is_empty(), "the program did not run");
+    assert!(String::from_utf8_lossy(&err).contains("cannot write"));
+}
+
+fn without_the_guard(target: &Target) {
+    let settings = ContainerSettings {
+        guard: false,
+        ..target.settings.clone()
+    };
+    let exec = built::<dyn ExecSource>(&settings);
+    let info = exec.describe().expect("it describes itself");
+    for word in ["signals", "kill_tree"] {
+        assert!(info.lacks(word), "{word}: {info:?}");
+    }
+    let (out, _, exit) = run(&*exec, script("echo plain"));
+    assert_eq!(String::from_utf8_lossy(&out).trim(), "plain");
+    assert_eq!(exit.code, Some(0));
+    let process = exec.start(script("sleep 1")).expect("it starts");
+    assert!(process.signal("terminate").is_err());
+    assert!(process.pid().expect("an answer").is_none());
+    process.kill().expect("a kill");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_stand_in_ends_what_it_started() {
+    guard_suite(&guarded_target(stand_in_target("guard")));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_stand_in_says_when_the_state_directory_cannot_be_written() {
+    unwritable_state(&stand_in_target("state"));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_stand_in_without_the_guard_lacks_signals() {
+    without_the_guard(&stand_in_target("plain"));
+}
+
+#[test]
+fn a_real_container_ends_what_it_started() {
+    if let Some(target) = real_target("ends") {
+        guard_suite(&guarded_target(target));
+    }
+}
+
+#[test]
+fn a_real_container_says_when_the_state_directory_cannot_be_written() {
+    if let Some(target) = real_target("unwritable") {
+        unwritable_state(&target);
+    }
+}
+
+#[test]
+fn a_real_container_without_the_guard_lacks_signals() {
+    if let Some(target) = real_target("without") {
+        without_the_guard(&target);
+    }
+}
+
+/// The host of the next test, run as a process of its own: it starts a program and waits to be killed.
+#[test]
+fn the_host_that_is_killed() {
+    let Ok(role) = std::env::var("AGENTIC_HOST_TEST_HOST_ROLE") else {
+        return;
+    };
+    let mut target = real_target("host").expect("a real container");
+    target.scratch = std::env::var("AGENTIC_HOST_TEST_HOST_SCRATCH")
+        .expect("the scratch of the test that started this host");
+    let target = guarded_target(target);
+    let exec = built::<dyn ExecSource>(&target.settings);
+    let mut request = match role.as_str() {
+        // A program that closes its own standard input and runs on without a word.
+        "quiet" => script("exec 0<&-; sleep 4722"),
+        _ => script("sleep 4721 & sleep 4722 & wait"),
+    };
+    request.stdin = role == "quiet";
+    let _process = exec.start(request).expect("it starts");
+    println!("started");
+    std::thread::sleep(Duration::from_secs(600));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_host_that_dies_leaves_nothing_running_in_the_container() {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+
+    let Some(target) = real_target("dies") else {
+        return;
+    };
+    let target = guarded_target(target);
+    prepare_state(&target);
+    let scan = built::<dyn ExecSource>(&unguarded(&target));
+    for (role, program) in [("tree", "sleep 4721"), ("quiet", "sleep 4722")] {
+        let mut host = Command::new(std::env::current_exe().expect("this test program"))
+            .args([
+                "--exact",
+                "the_host_that_is_killed",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("AGENTIC_HOST_TEST_HOST_ROLE", role)
+            .env("AGENTIC_HOST_TEST_HOST_SCRATCH", &target.scratch)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the host starts");
+        let lines = BufReader::new(host.stdout.take().expect("a pipe")).lines();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in lines.map_while(Result::ok) {
+                // The test harness begins the line with the test's own name.
+                if line.trim().ends_with("started") {
+                    let _ = sender.send(());
+                }
+            }
+        });
+        receiver
+            .recv_timeout(PATIENCE)
+            .expect("the host started its program");
+        until("the program runs", || running_on(&*scan, program) == 1);
+        host.kill().expect("SIGKILL");
+        host.wait().expect("the host is gone");
+        // The host never ended it. The keeper inside ends it; each look is an `exec` of its own.
+        let limit = Instant::now() + PATIENCE;
+        while running_on(&*scan, program) != 0 && Instant::now() < limit {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        assert_eq!(
+            running_on(&*scan, program),
+            0,
+            "{program} still runs {PATIENCE:?} after its host was killed"
+        );
+        if role == "tree" {
+            assert_eq!(running_on(&*scan, "sleep 4722"), 0);
+        }
+    }
+    until("the state files are gone", || files_left(&target) == "0");
+    cleanup(&target);
 }

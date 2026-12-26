@@ -74,6 +74,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `agentic-host-container`: a program started with `docker exec` or `podman exec` no longer goes on in the container when
+  its client is ended. It starts through a small `sh` guard that keeps its group's id: a cancel, a time limit, a drop,
+  `kill`, `signal` and `kill_tree` reach the program and what it started, `pid` answers its id in the container, and a host
+  that dies (SIGKILL included) has the group ended within seconds by a keeper holding a pipe. `describe` now offers
+  `signals` and `kill_tree`; the program's streams, status and (absent) terminal are as they were, and a program a signal ended
+  still ends 128 plus the signal. Needs `sh` and a writable `state_dir` (`/tmp`) in the container, and `setsid` only where the engine
+  does not start a command as a group's leader. `guard = false` runs programs as before. `ContainerSettings` gains `guard`,
+  `state_dir` and `inside_wait`. What a host killed earlier left running is not looked for.
+- `agentic-host-child`: `Guard`, `CliExec::guarded` and `Client::{guard, exec_command_behind, inside_command}` (the
+  client's way to end what it started on its machine); `Client` implementors have defaults for the new methods.
+- `agentic-host-bohio`: a test (`tests/slots.rs`) reads the slots of Bohío's exec, files and terminal kinds as pinned and fails,
+  naming the adapter and the slot, for one `src/adapt.rs` does not forward.
 - `agentic-host-bohio`: a program, terminal or file stream the link or the node had no room for was told as `denied` ('the peer's grant lacks what this needs', for a node that was over a limit) or as the link being down (for a link that held as many streams as it allows), and the link was made again. It is now asked for again for `open_retry` (default `10s`) and, when no room comes, told as `BUSY` with "no room for another stream". Only those two refusals are told apart and tried again: a refusal for a grant is `denied` at once. A link that has `NoProgress` is no longer taken for a lost one, and after a stream that opened it is told "the node did not answer" (not `BUSY`, since nobody knows whether it ran) and never asked for again, since a program may already run.
 - `agentic-host-process`: a signal sent to a program's group (`signal_group`, a terminal's `Ctrl-C`) ended the guardian
   too, so a program that handles the signal ran on without one and outlived a killed host. A guardian blocks every signal.
