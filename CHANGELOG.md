@@ -86,8 +86,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `bohio` at 47d3bc60, `guatiao` at 60dded53, `cabuya` at 0596853f, `coqui-transport` at 518f6b69 and `coqui-peer` at
+- `bohio` at ac1e78a0, `guatiao` at ff2fb24a, `cabuya` at 0596853f, `coqui-transport` at 518f6b69 and `coqui-peer` at
   0af42bb8: one set, one copy of each library in a build.
+- `agentic-host-bohio`: every setting of the `ssh` and `serial` providers has a title for a form, and those a person seldom
+  changes (times, limits, the DTR and RTS lines) are marked advanced. No key, default or table hash changed.
 - `agentic-host-process`: a program's guardian (Unix) ends once no process of the program's group is left, not only with
   the host: a host that lives on kept one process for every program that had ended by itself, each holding a copy of the
   memory the host wrote since. What a program leaves behind in its group is guarded as before.
