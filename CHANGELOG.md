@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `ShellFilesSettings::hard_links` (default `true`) and `AdbSettings::hard_links` (default `false`): the `adb` provider's
+  files now lack `hard_link`, which an unrooted Android's shell may not make, unless the setting turns it on.
 - `Terminal::send_break`, `line`, `set_line` and `ending` (generation 2, each with a default, so an implementor changes
   nothing), the models `LineModel` and `Ending`, the word `terminal::LINE` and `vocab::ending`, as Bohío's terminals have
   them. `agentic-host-bohio`'s bridge forwards all four; the `node` provider's terminals carry them and the node's

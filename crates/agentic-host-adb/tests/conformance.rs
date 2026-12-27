@@ -202,6 +202,8 @@ fn files_suite(target: &Target) {
     let info = files.describe().expect("it describes itself");
     assert_eq!(info.provider, "adb");
     assert!(info.offers("read") && info.offers("write"), "{info:?}");
+    // An unrooted Android's shell may make no hard link.
+    assert!(info.lacks("hard_link"), "{info:?}");
     cleanup(target);
 }
 
@@ -317,6 +319,23 @@ fn the_stand_in_passes_the_exec_suite() {
 #[test]
 fn the_stand_in_passes_the_files_suite() {
     files_suite(&stand_in_target("files"));
+}
+
+#[cfg(unix)]
+#[test]
+fn hard_links_are_offered_when_the_settings_say_so() {
+    let mut target = stand_in_target("links");
+    target.settings.hard_links = true;
+    prepare(&target);
+    let files = built::<dyn FilesSource>(&target.settings);
+    contract::files(&*files, &target.scratch, &ContractSettings::default());
+    assert!(
+        files
+            .describe()
+            .expect("it describes itself")
+            .offers("hard_link")
+    );
+    cleanup(&target);
 }
 
 #[cfg(unix)]
