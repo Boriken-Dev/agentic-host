@@ -60,7 +60,8 @@ pub fn start_failure(program: &str, error: &io::Error) -> ProviderError;  // a c
   the last description (younger than `probe_ttl`) found the machine down, which is what the contract requires of an unavailable source.
 - A request's `on_host_death` (`kill`, `term`, `leave`) overrides `Pump::on_host_death`; another word is `BAD_VALUE`.
 - `forward_kinds!(Provider)` and `forward_kinds!(Provider, terminal)` implement `ExecSource` and `FilesSource` (and
-  `TerminalSource`) on a struct whose fields `exec`, `files` (and `terminal`) are `Arc`s of the sources.
+  `TerminalSource`, its `open_asking` too) on a struct whose fields `exec`, `files` (and `terminal`) are `Arc`s of the
+  sources.
 
 ## POSIX requests (`agentic_host_child::posix`)
 

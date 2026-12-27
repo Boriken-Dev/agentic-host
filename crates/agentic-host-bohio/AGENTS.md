@@ -38,6 +38,9 @@ pub struct TerminalBridge;  // Clone, Debug; agentic_host::TerminalSource
 impl ExecBridge     { pub fn new(source: Arc<dyn bohio_api::ExecSource>) -> Self; }
 impl FilesBridge    { pub fn new(source: Arc<dyn bohio_api::FilesSource>) -> Self; }
 impl TerminalBridge { pub fn new(source: Arc<dyn bohio_api::TerminalSource>) -> Self; }
+// TerminalBridge forwards `open_asking`: the host's `Asker` reaches the Bohío source as a `bohio_asker` whose `who` and
+// `answered_by` are what the host says, and each question reaches the host cleaned (`bohio_api::Question::plain`).
+// A session's `notices` come through. The `node` provider's terminals do not ask.
 ```
 
 - Each forwards every slot of the host kind to the Bohío kind with the same slots (the `bohio_*` and `host_*` table hashes
@@ -196,7 +199,7 @@ native, ssh and serial settings are Bohío's and take `bohio_api::Interval`; `No
 ## Tests
 
 - `tests/kinds.rs` (no feature): table hashes, model schemas, shared words and the two values.
-- `tests/slots.rs` (no feature): reads `src/adapt.rs` and the slots of the pinned exec, files and terminal kinds; fails naming an adapter and a slot that is not forwarded.
+- `tests/slots.rs` (no feature): reads `src/adapt.rs` and the slots of the pinned exec, files, terminal and asking kinds; fails naming an adapter and a slot that is not forwarded.
 - `tests/native.rs`: the exec, files and terminal suites over `native`, built through a `Registry`; files over its shell
   (`emulate`); an environment and a spawner over it.
 - `tests/local.rs`: the environment suite and the terminal suite over `local` built through a `Registry`, its facts per

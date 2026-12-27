@@ -315,6 +315,31 @@ impl Delivery {
     }
 }
 
+/// Something a person should be told while a session goes on. It is never written into a terminal's output.
+#[derive(ToValue, FromValue, Schema, Debug, Clone, Default, PartialEq, Eq)]
+#[map(crate = ::guatiao)]
+#[non_exhaustive]
+pub struct Notice {
+    /// `info`, `warning` or `error` ([`crate::vocab::severity`]).
+    pub severity: String,
+    /// What it is about, for a program: a word that stays the same, such as `not_encrypted`.
+    pub code: String,
+    /// The sentence for the person, with no secret in it.
+    pub text: String,
+}
+
+impl Notice {
+    /// A notice of `severity` about `code`, saying `text`.
+    #[must_use]
+    pub fn new(severity: &str, code: &str, text: &str) -> Self {
+        Self {
+            severity: severity.to_owned(),
+            code: code.to_owned(),
+            text: text.to_owned(),
+        }
+    }
+}
+
 /// What an exec source is asked to start. The host has decided the grant: a program list, the environment an agent
 /// may change and whether a script may run are checked before a source sees this. `Debug` shows how many words
 /// `argv` has and how long `script` is, never what they say: either may hold a credential.

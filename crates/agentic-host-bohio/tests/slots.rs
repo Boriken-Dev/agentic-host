@@ -8,9 +8,12 @@
 //! silently cut off at the bridge). The slots are what the pinned `bohio-api` describes (`description()` of each kind's
 //! table, the text `bohio-api.kinds.json` holds); what an adapter forwards is the methods of its `impl` in
 //! `src/adapt.rs`, which this reads. A slot with no method fails with the adapter's name and the slot's.
+//!
+//! `bohio_asker` and `bohio_asked` go the other way: the host implements them and the bridge implements Bohío's.
 
 #![forbid(unsafe_code)]
 
+use bohio_api::ask::{AskedVtable, AskerVtable};
 use bohio_api::exec::{ExecSourceVtable, ProcessVtable};
 use bohio_api::files::{DirReaderVtable, DirectoryVtable, FileVtable, FilesSourceVtable};
 use bohio_api::terminal::{TerminalSourceVtable, TerminalVtable};
@@ -31,9 +34,9 @@ fn slots_of(description: &str) -> (String, Vec<String>) {
     (name, slots)
 }
 
-/// The methods `impl [::]agentic_host::TRAIT for TYPE { ... }` writes, `None` when the file has no such impl.
-fn forwarded(source: &str, host_trait: &str, implementor: &str) -> Option<Vec<String>> {
-    let header = format!("agentic_host::{host_trait} for {implementor} {{");
+/// The methods `impl [::]TRAIT for TYPE { ... }` writes, `None` when the file has no such impl.
+fn forwarded(source: &str, implemented: &str, implementor: &str) -> Option<Vec<String>> {
+    let header = format!("{implemented} for {implementor} {{");
     let lines: Vec<&str> = source.lines().collect();
     let start = lines
         .iter()
@@ -59,15 +62,15 @@ fn forwarded(source: &str, host_trait: &str, implementor: &str) -> Option<Vec<St
 fn missing(
     source: &str,
     description: &str,
-    host_trait: &str,
+    implemented: &str,
     implementors: &[&str],
 ) -> Vec<String> {
     let (kind, slots) = slots_of(description);
     let mut gaps = Vec::new();
     for implementor in implementors {
-        let Some(methods) = forwarded(source, host_trait, implementor) else {
+        let Some(methods) = forwarded(source, implemented, implementor) else {
             gaps.push(format!(
-                "{implementor} has no `impl agentic_host::{host_trait}` ({kind})"
+                "{implementor} has no `impl {implemented}` ({kind})"
             ));
             continue;
         };
@@ -82,40 +85,58 @@ fn missing(
     gaps
 }
 
-/// Each Bohío kind the bridge adapts, the host trait of the same name, and the adapters written for it.
+/// Each Bohío kind the bridge adapts, the trait its adapters implement, and the adapters written for it.
 fn adapted() -> Vec<(String, &'static str, &'static [&'static str])> {
     vec![
         (
             ExecSourceVtable::description(),
-            "ExecSource",
+            "agentic_host::ExecSource",
             &["ExecBridge", "$provider"],
         ),
-        (ProcessVtable::description(), "Process", &["ProcessBridge"]),
+        (
+            ProcessVtable::description(),
+            "agentic_host::Process",
+            &["ProcessBridge"],
+        ),
         (
             FilesSourceVtable::description(),
-            "FilesSource",
+            "agentic_host::FilesSource",
             &["FilesBridge", "$provider"],
         ),
         (
             DirectoryVtable::description(),
-            "Directory",
+            "agentic_host::Directory",
             &["DirectoryBridge"],
         ),
         (
             DirReaderVtable::description(),
-            "DirReader",
+            "agentic_host::DirReader",
             &["DirReaderBridge"],
         ),
-        (FileVtable::description(), "File", &["FileBridge"]),
+        (
+            FileVtable::description(),
+            "agentic_host::File",
+            &["FileBridge"],
+        ),
         (
             TerminalSourceVtable::description(),
-            "TerminalSource",
+            "agentic_host::TerminalSource",
             &["TerminalBridge", "$provider"],
         ),
         (
             TerminalVtable::description(),
-            "Terminal",
+            "agentic_host::Terminal",
             &["TerminalSessionBridge"],
+        ),
+        (
+            AskerVtable::description(),
+            "bohio_api::Asker",
+            &["AskerBridge"],
+        ),
+        (
+            AskedVtable::description(),
+            "bohio_api::Asked",
+            &["AskedBridge"],
         ),
     ]
 }
@@ -123,8 +144,8 @@ fn adapted() -> Vec<(String, &'static str, &'static [&'static str])> {
 #[test]
 fn every_slot_of_an_adapted_kind_is_forwarded_by_its_adapters() {
     let mut gaps = Vec::new();
-    for (description, host_trait, implementors) in adapted() {
-        gaps.extend(missing(ADAPT, &description, host_trait, implementors));
+    for (description, implemented, implementors) in adapted() {
+        gaps.extend(missing(ADAPT, &description, implemented, implementors));
     }
     assert!(gaps.is_empty(), "{}", gaps.join("\n"));
 }
@@ -140,7 +161,7 @@ fn a_slot_that_is_not_written_is_named() {
     let gaps = missing(
         &cut,
         &ProcessVtable::description(),
-        "Process",
+        "agentic_host::Process",
         &["ProcessBridge"],
     );
     assert_eq!(
@@ -155,6 +176,7 @@ fn the_slots_are_read_from_the_description() {
     assert_eq!(name, "bohio_terminal");
     assert!(slots.contains(&"describe".to_owned()) && slots.contains(&"open".to_owned()));
     // The macro that writes a provider's kinds is read too.
-    let methods = forwarded(ADAPT, "TerminalSource", "$provider").expect("the macro's impl");
+    let methods =
+        forwarded(ADAPT, "agentic_host::TerminalSource", "$provider").expect("the macro's impl");
     assert!(methods.contains(&"open".to_owned()), "{methods:?}");
 }

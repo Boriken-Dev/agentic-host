@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `agentic_host::ask`: the `host_asker` and `host_asked` object kinds and the models `Question` and `Identity`, by which a
+  terminal source asks whoever opens a terminal. `TerminalSource::open_asking` (generation 1; by default `open`) takes
+  the asker, `Terminal::notices` (generation 1; by default none) says what a person should be told, with the model
+  `Notice`; the words `terminal::ASKS`, `vocab::ask` and `vocab::severity`. `agentic-host-bohio`'s bridge forwards both to
+  Bohío's sources: `who()` reaches them as the host says it, and each question reaches the host cleaned. No earlier slot
+  moved: each kind's floor hash is what it was.
 - `agentic_host::environment::Approval { client, allow, command }` and `EnvironmentInfo::approval`: what a waiting environment
   needs from its operator as data. `agentic-host-bohio`'s `bohio` environment fills it with the id the node sees for the
   client's key, the permissions it needs (`info`, `fs.read`, `fs.write`, `exec`, `shell`) and the exact `bohio peer approve`
@@ -65,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `bohio` at 2c241442, `guatiao` at cf1b1c9d, `cabuya` at 67235bae and `coqui-transport` at c4b765e7: one set, one
+  copy of each library in a build.
 - `agentic-host-process`: a program's guardian (Unix) ends once no process of the program's group is left, not only with
   the host: a host that lives on kept one process for every program that had ended by itself, each holding a copy of the
   memory the host wrote since. What a program leaves behind in its group is guarded as before.

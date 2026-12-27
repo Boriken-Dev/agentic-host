@@ -58,6 +58,8 @@ fn request_of(open: &TerminalOpen, core: &Core) -> Result<Request, ProviderError
         rows: open.rows,
         timeout_ms: None,
         session: None,
+        // The node's terminals take no asker here, so the host is not to send a question.
+        asks: None,
     };
     request.cwd = open.cwd.clone().or_else(|| core.settings.cwd.clone());
     request.env = environment(open.clear_env, &open.env);

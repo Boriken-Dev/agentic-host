@@ -13,15 +13,17 @@
 
 use std::path::PathBuf;
 
+use agentic_host::ask::{AskedVtable, AskerVtable, Identity, Question};
 use agentic_host::environment::{
     Approval, Call, CallAnswer, Capability, EnvironmentInfo, EnvironmentVtable, State,
 };
 use agentic_host::exec::{ExecSourceVtable, ProcessVtable};
 use agentic_host::files::{DirReaderVtable, DirectoryVtable, FileVtable, FilesSourceVtable};
+use agentic_host::guatiao::library::Kind;
 use agentic_host::guatiao::{Alloc, Schema};
 use agentic_host::model::{
-    Delivery, DirEntryModel, EnvVar, ExecStart, FileStat, OpenModel, ProgramSpec, SourceInfo,
-    TerminalExit, TerminalOpen, TimeModel, VfsStat,
+    Delivery, DirEntryModel, EnvVar, ExecStart, FileStat, Notice, OpenModel, ProgramSpec,
+    SourceInfo, TerminalExit, TerminalOpen, TimeModel, VfsStat,
 };
 use agentic_host::spawner::{
     ErrorOutput, FileInfo, HarnessNotice, LinkState, NoticeKind, ProcessExit, ProcessSpawnerVtable,
@@ -32,7 +34,7 @@ use guatiao_serde::Presentation;
 use guatiao_serde::text::json;
 
 /// The floor hash of each kind: FNV-1a over every slot's signature.
-const HASHES: [(&str, u32); 11] = [
+const HASHES: [(&str, u32); 13] = [
     ("host_terminal", 4_168_119_332),
     ("host_terminal_session", 1_879_845_119),
     ("host_exec", 3_687_812_134),
@@ -44,9 +46,17 @@ const HASHES: [(&str, u32); 11] = [
     ("environment", 543_336_198),
     ("process_spawner", 4_038_904_472),
     ("spawned_process", 3_306_532_587),
+    ("host_asker", 1_507_931_759),
+    ("host_asked", 3_331_450_061),
 ];
 
-fn actual() -> [(&'static str, u32); 11] {
+/// The hash of each later generation of the kinds that grew, by the word's place in the table.
+const GROWN: [(&str, &[u32]); 2] = [
+    ("host_terminal", &[3_574_867_261]),
+    ("host_terminal_session", &[2_655_871_301]),
+];
+
+fn actual() -> [(&'static str, u32); 13] {
     [
         ("host_terminal", TerminalSourceVtable::FLOOR_HASH),
         ("host_terminal_session", TerminalVtable::FLOOR_HASH),
@@ -59,6 +69,8 @@ fn actual() -> [(&'static str, u32); 11] {
         ("environment", EnvironmentVtable::FLOOR_HASH),
         ("process_spawner", ProcessSpawnerVtable::FLOOR_HASH),
         ("spawned_process", SpawnedProcessVtable::FLOOR_HASH),
+        ("host_asker", AskerVtable::FLOOR_HASH),
+        ("host_asked", AskedVtable::FLOOR_HASH),
     ]
 }
 
@@ -97,6 +109,9 @@ fn models() -> String {
         one::<FileInfo>("FileInfo"),
         one::<NoticeKind>("NoticeKind"),
         one::<HarnessNotice>("HarnessNotice"),
+        one::<Question>("Question"),
+        one::<Identity>("Identity"),
+        one::<Notice>("Notice"),
     ]
     .join(",")
 }
@@ -114,6 +129,8 @@ fn rendered() -> String {
         EnvironmentVtable::description(),
         ProcessSpawnerVtable::description(),
         SpawnedProcessVtable::description(),
+        AskerVtable::description(),
+        AskedVtable::description(),
     ];
     let document = format!(
         "{{\"kinds\":[{}],\"models\":{{{}}}}}",
@@ -153,6 +170,24 @@ fn each_kinds_table_hash_is_the_pinned_one() {
             have, want,
             "the `{name}` kind's table hash changed (now {have}): a provider built before this fails to load. Pin the \
              new hash in the commit that means to break providers"
+        );
+    }
+}
+
+#[test]
+fn each_later_generations_hash_is_the_pinned_one() {
+    fn hashes<K: Kind + ?Sized>() -> Vec<u32> {
+        K::GENERATIONS.iter().map(|(_, hash)| *hash).collect()
+    }
+    let actual = [
+        hashes::<dyn agentic_host::TerminalSource>(),
+        hashes::<dyn agentic_host::Terminal>(),
+    ];
+    for ((name, want), have) in GROWN.iter().zip(actual.iter()) {
+        assert_eq!(
+            have.as_slice(),
+            *want,
+            "the slots `{name}` appended changed: a provider built with them is no longer read as having them"
         );
     }
 }

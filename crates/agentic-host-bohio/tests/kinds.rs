@@ -2,11 +2,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The two contracts the adapters join are the same contract: every Bohío kind the bridge adapts has the table hash of
+//! The two contracts the adapters join are the same contract: every Bohío kind the bridge adapts has the table hashes of
 //! its host kind, every model the same schema, every shared word the same spelling, and the values each contract keeps
 //! for itself (`UNNAMED_SIGNAL`, `Interval`) agree. A change on either side that breaks this fails here, before an
 //! adapter converts a model one side cannot read.
 
+use agentic_host::guatiao::library::Kind;
 use agentic_host::guatiao::{Alloc, Schema};
 use guatiao_serde::Presentation;
 use guatiao_serde::text::json;
@@ -54,11 +55,44 @@ fn each_adapted_kind_has_the_table_hash_of_its_host_kind() {
             agentic_host::terminal::TerminalVtable::FLOOR_HASH,
             bohio_api::terminal::TerminalVtable::FLOOR_HASH,
         ),
+        (
+            "host_asker",
+            agentic_host::ask::AskerVtable::FLOOR_HASH,
+            bohio_api::ask::AskerVtable::FLOOR_HASH,
+        ),
+        (
+            "host_asked",
+            agentic_host::ask::AskedVtable::FLOOR_HASH,
+            bohio_api::ask::AskedVtable::FLOOR_HASH,
+        ),
     ];
     for (name, host, bohio) in pairs {
         assert_eq!(
             host, bohio,
             "`{name}` and its Bohío kind have different tables: the adapter no longer joins the same contract"
+        );
+    }
+}
+
+/// The floor hash covers a kind's first generation; each later one has a hash word of its own.
+#[test]
+fn each_grown_kind_has_the_generations_of_its_bohio_kind() {
+    let pairs = [
+        (
+            "host_terminal",
+            <dyn agentic_host::TerminalSource as Kind>::GENERATIONS,
+            <dyn bohio_api::TerminalSource as Kind>::GENERATIONS,
+        ),
+        (
+            "host_terminal_session",
+            <dyn agentic_host::Terminal as Kind>::GENERATIONS,
+            <dyn bohio_api::Terminal as Kind>::GENERATIONS,
+        ),
+    ];
+    for (name, host, bohio) in pairs {
+        assert_eq!(
+            host, bohio,
+            "`{name}` and its Bohío kind grew differently: a slot one side appended is not the other's"
         );
     }
 }
@@ -114,6 +148,21 @@ fn each_model_an_adapter_converts_has_the_same_schema_on_both_sides() {
         DirEntryModel,
         OpenModel,
         VfsStat,
+        Notice,
+    );
+    assert_eq!(
+        schema::<agentic_host::Question>(),
+        schema::<bohio_api::Question>(),
+        "`Question` differs between the contracts"
+    );
+    assert_eq!(
+        schema::<agentic_host::ask::Identity>(),
+        schema::<bohio_api::Identity>(),
+        "`Identity` differs between the contracts"
+    );
+    assert_eq!(
+        agentic_host::Question::TRUSTED,
+        bohio_api::Question::TRUSTED
     );
 }
 
@@ -145,6 +194,21 @@ fn the_shared_words_are_spelled_alike() {
         (host::files::SYMLINK, bohio::files::SYMLINK),
         (host::files::ATOMIC_REPLACE, bohio::files::ATOMIC_REPLACE),
         (host::files::STATVFS, bohio::files::STATVFS),
+        (host::terminal::ASKS, bohio::terminal::ASKS),
+        (host::ask::IDENTITY, bohio::ask::IDENTITY),
+        (host::ask::PASSWORD, bohio::ask::PASSWORD),
+        (host::ask::PASSPHRASE, bohio::ask::PASSPHRASE),
+        (host::ask::PROMPTS, bohio::ask::PROMPTS),
+        (host::ask::PERSON, bohio::ask::PERSON),
+        (host::ask::PROGRAM, bohio::ask::PROGRAM),
+        (host::ask::NOBODY, bohio::ask::NOBODY),
+        (host::ask::ANSWERED, bohio::ask::ANSWERED),
+        (host::ask::DECLINED, bohio::ask::DECLINED),
+        (host::ask::CANCELLED, bohio::ask::CANCELLED),
+        (host::ask::TIMED_OUT, bohio::ask::TIMED_OUT),
+        (host::severity::INFO, bohio::severity::INFO),
+        (host::severity::WARNING, bohio::severity::WARNING),
+        (host::severity::ERROR, bohio::severity::ERROR),
     ];
     for (host, bohio) in pairs {
         assert_eq!(host, bohio);

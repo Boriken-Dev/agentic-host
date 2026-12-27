@@ -7,9 +7,12 @@
 //! A pseudo-terminal that starts a program and a serial line that is a console are the same kind. What differs is
 //! `describe`: a serial console lacks `resize`, `signals`, `exit_status` and `programs`.
 
+use alloc::vec::Vec;
+
 use guatiao::library::{Object, ProviderError};
 
-use crate::model::{Delivery, SourceInfo, TerminalExit, TerminalOpen};
+use crate::ask::Asker;
+use crate::model::{Delivery, Notice, SourceInfo, TerminalExit, TerminalOpen};
 
 /// A source of terminals.
 #[guatiao::kind(name = "host_terminal")]
@@ -29,6 +32,23 @@ pub trait TerminalSource: Send + Sync {
     /// `NOT_FOUND` (the program), `BAD_VALUE` (a request the source cannot serve, as a program for a console),
     /// `GONE` (the source is unavailable), `BUSY`.
     fn open(&self, request: TerminalOpen) -> Result<Object<dyn Terminal>, ProviderError>;
+
+    /// Opens a terminal as [`TerminalSource::open`] does, asking `asker` what the source needs to know for it. What an
+    /// answer gave (a connection logged in, a key trusted) serves only those of the same [`Asker::who`]. A source that
+    /// asks offers `asks`; one that does not opens without a question.
+    ///
+    /// # Errors
+    ///
+    /// As `open`, and `REFUSED` when an answer was needed and not given, or when none that was given was right.
+    #[guatiao(since = 1)]
+    fn open_asking(
+        &self,
+        request: TerminalOpen,
+        asker: Object<dyn Asker>,
+    ) -> Result<Object<dyn Terminal>, ProviderError> {
+        let _ = asker;
+        self.open(request)
+    }
 }
 
 /// One open terminal. Every method takes `&self`: the host reads on one thread and writes on another.
@@ -96,5 +116,15 @@ pub trait Terminal: Send + Sync {
         Err(ProviderError::unsupported(
             "this terminal has no program to signal",
         ))
+    }
+
+    /// What a person should be told since this was last asked. It is asked after a read, whatever the read answered.
+    ///
+    /// # Errors
+    ///
+    /// Never, by default.
+    #[guatiao(since = 1)]
+    fn notices(&self) -> Result<Vec<Notice>, ProviderError> {
+        Ok(Vec::new())
     }
 }
