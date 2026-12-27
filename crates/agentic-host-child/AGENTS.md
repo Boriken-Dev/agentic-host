@@ -36,7 +36,8 @@ impl Pump { pub fn from_settings(queue_chunks: u64, chunk: u64, kill_wait: Durat
   `Process::pid` answer the id and `Process::signal` (Unix, to the process group) reach it; otherwise `signal` is
   `UNSUPPORTED` and `pid` is `None`.
 - `ChildTerminal` (from `into_terminal`) reads both streams as the terminal's output, writes to standard input; `resize`
-  and `signal` are `UNSUPPORTED`.
+  and `signal` are `UNSUPPORTED`. `ending` is `closed` once `kill` ended a running program, else nothing: a client's end
+  does not say why the far side is over.
 - A process's exit is `code`, or `signal` on Unix when a signal ended it.
 
 ## Client sources (`agentic_host_child::{Client, CliExec, CliTerminal}`, `forward_kinds!`)

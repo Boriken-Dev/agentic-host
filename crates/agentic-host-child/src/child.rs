@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 use agentic_host::exec::{READ_ENDED, READ_NONE, STDERR, STDOUT};
 use agentic_host::guatiao::Status;
 use agentic_host::guatiao::library::{Object, ProviderError};
-use agentic_host::model::{Delivery, TerminalExit};
-use agentic_host::{Process, ProcessOffers, Terminal, TerminalOffers, unavailable};
+use agentic_host::model::{Delivery, Ending, TerminalExit};
+use agentic_host::{Process, ProcessOffers, Terminal, TerminalOffers, unavailable, vocab};
 use agentic_host_process::{OnHostDeath, ProcessTree};
 
 /// How a child's output is held and how it is ended. Every bound has a default.
@@ -232,7 +232,7 @@ impl Child {
     /// `resize` and `signal` are unsupported.
     #[must_use]
     pub fn into_terminal(self) -> Object<dyn Terminal> {
-        Terminal::into_object(ChildTerminal(self))
+        Terminal::into_object(ChildTerminal(self, AtomicBool::new(false)))
     }
 
     fn exit_of(status: std::process::ExitStatus) -> TerminalExit {
@@ -404,7 +404,11 @@ impl Process for Child {
 }
 
 /// A [`Child`] as a terminal: what the client at the far end prints is read, what a person types is written.
-pub struct ChildTerminal(Child);
+pub struct ChildTerminal(
+    Child,
+    /// The caller ended the program while it ran.
+    AtomicBool,
+);
 
 impl std::fmt::Debug for ChildTerminal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -444,11 +448,21 @@ impl Terminal for ChildTerminal {
     }
 
     fn kill(&self) -> Result<TerminalExit, ProviderError> {
+        if self.0.poll().is_none() {
+            self.1.store(true, Ordering::Release);
+        }
         self.0.end()
     }
 
     fn exit(&self) -> Result<Option<TerminalExit>, ProviderError> {
         Ok(self.0.poll())
+    }
+
+    /// `closed` when the caller ended it. The client's own end does not say why the far side is over, so there is no
+    /// other word.
+    fn ending(&self) -> Result<Option<Ending>, ProviderError> {
+        let closed = self.1.load(Ordering::Acquire) && self.0.poll().is_some();
+        Ok(closed.then(|| Ending::new(vocab::ending::CLOSED)))
     }
 }
 

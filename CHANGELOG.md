@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `Terminal::send_break`, `line`, `set_line` and `ending` (generation 2, each with a default, so an implementor changes
   nothing), the models `LineModel` and `Ending`, the word `terminal::LINE` and `vocab::ending`, as Bohío's terminals have
   them. `agentic-host-bohio`'s bridge forwards all four; the `node` provider's terminals carry them and the node's
-  notices, and offer `break` and `line` when the node's default terminal source does. The terminal suite checks
+  notices, and offer `break` and `line` when the node's default terminal source does. A local program's terminal
+  (`ChildTerminal`, which the adb, container and WSL providers use) says `closed` after `kill`. The terminal suite checks
   that a Break and a line are offered or answer `unsupported`, and that a terminal that goes on has no ending. No earlier
   slot moved: each kind's floor hash and earlier generations are what they were.
 - `agentic_host::ask`: the `host_asker` and `host_asked` object kinds and the models `Question` and `Identity`, by which a
