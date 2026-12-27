@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `ProcessSpawner`, `SpawnedProcess`, `Process`, `Terminal` and `File` are guatiao wrapper kinds. **Source change for an
   implementor:** beside `impl Process for X`, write `impl ProcessOffers for X {}` (the same for each of the five), or
   implement `ProcessWrapper` when the calls pass on to another of the kind.
+- A container image with no `sh`, run guarded, says so on standard error in one line that names the setting `guard`.
 - `agentic_host::environment::Approval { client, allow, command }` and `EnvironmentInfo::approval`: what a waiting environment
   needs from its operator as data. `agentic-host-bohio`'s `bohio` environment fills it with the id the node sees for the
   client's key, the permissions it needs (`info`, `fs.read`, `fs.write`, `exec`, `shell`) and the exact `bohio peer approve`

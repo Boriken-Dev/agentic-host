@@ -104,7 +104,11 @@ Ending a client never ends what it started on its machine (`docker exec`, `adb s
 command on the machine gives a guard, and `CliExec::guarded` starts every program behind it: the keeper
 (`inside_command`, input open), then the program (`exec_command_behind` with the wrapper's words). The wrapper is an `sh`
 script that writes its id to `DIR/ah-TOKEN` and `exec`s the program, so the program keeps the id and nothing of the
-guard stays in front of it: streams, signal dispositions and the way it ends are its own. The id is its group's where
+guard stays in front of it: streams, signal dispositions and the way it ends are its own. On a machine with no `sh`
+nothing starts, and the end of standard error adds one line that names the setting `guard` (after a client that ends
+126 or 127, one more command, `sh -c :`, says whether that is why). A guarded program's standard error
+therefore ends once the client has, or `kill_wait` after the stream closed for a program that closes it and runs on; a
+read waits no longer than it was asked to, but for that one command. The id is its group's where
 the machine starts a command as a group's leader (container engines do); elsewhere `setsid` makes it one. The process the
 caller holds answers `pid` (the id on the machine, by a command that reads the file), `signal` and `kill` (a command that
 runs `kill -SIGNAL -ID`) and ends the group before the client when it is killed or dropped. The keeper reads one line

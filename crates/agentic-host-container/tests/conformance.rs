@@ -14,7 +14,7 @@
 use std::time::{Duration, Instant};
 
 use agentic_host::contract::{self, ContractSettings};
-use agentic_host::exec::{STDERR, STDOUT};
+use agentic_host::exec::{READ_ENDED, READ_NONE, STDERR, STDOUT};
 use agentic_host::guatiao::ToValue;
 use agentic_host::guatiao::library::{Instance, Kind, Registry};
 use agentic_host::model::{EnvVar, ExecStart, TerminalExit};
@@ -65,7 +65,14 @@ case "$1" in
         *) break ;;
       esac
     done
-    shift
+    name="$1"; shift
+    # An image without sh, in the words and statuses of crun (127) and of Docker (126).
+    if [ "$1" = sh ]; then
+      case "$name" in
+        no-sh) echo 'Error: crun: executable file `sh` not found in $PATH' >&2; exit 127 ;;
+        no-sh-docker) echo 'OCI runtime exec failed: exec: "sh": executable file not found' >&2; exit 126 ;;
+      esac
+    fi
     if [ -n "$dir" ]; then cd "$dir" || exit 126; fi
     if [ -z "$keep" ]; then exec "$@" < /dev/null; fi
     exec "$@" ;;
@@ -716,6 +723,97 @@ fn without_the_guard(target: &Target) {
     assert!(process.signal("terminate").is_err());
     assert!(process.pid().expect("an answer").is_none());
     process.kill().expect("a kill");
+}
+
+/// Without `sh` the guard starts nothing: the engine says so in its own words, and one line more names `guard`.
+fn without_sh(settings: &ContainerSettings) {
+    let exec = built::<dyn ExecSource>(settings);
+    let (_, err, exit) = run(&*exec, ExecStart::argv(["echo", "hello"]));
+    let err = String::from_utf8_lossy(&err);
+    assert!(matches!(exit.code, Some(126 | 127)), "{exit:?}: {err}");
+    assert!(
+        err.contains("sh") && err.ends_with("set guard = false to run a program without it\n"),
+        "{err}"
+    );
+
+    let settings = ContainerSettings {
+        guard: false,
+        ..settings.clone()
+    };
+    let exec = built::<dyn ExecSource>(&settings);
+    let (out, err, exit) = run(&*exec, ExecStart::argv(["echo", "hello"]));
+    assert_eq!(exit.code, Some(0), "{}", String::from_utf8_lossy(&err));
+    assert_eq!(out, b"hello\n", "what the line says to do runs the program");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_stand_in_without_sh_names_guard() {
+    for container in ["no-sh", "no-sh-docker"] {
+        let mut target = stand_in_target("no-sh");
+        target.settings.container = Some(container.to_owned());
+        without_sh(&target.settings);
+    }
+}
+
+/// A program that itself ends 127, where `sh` is there, has only what it wrote.
+#[cfg(unix)]
+#[test]
+fn a_program_that_ends_127_is_told_nothing_about_the_guard() {
+    let target = stand_in_target("ends-127");
+    let exec = built::<dyn ExecSource>(&target.settings);
+    let (_, err, exit) = run(&*exec, script("echo mine >&2; exit 127"));
+    assert_eq!(exit.code, Some(127));
+    assert_eq!(err, b"mine\n");
+}
+
+/// The guard's look at how the client ended never makes a read outlast its own wait, and the end of standard error
+/// is still told while the program that closed it runs on.
+#[cfg(unix)]
+#[test]
+fn a_program_that_closes_standard_error_and_runs_on_does_not_hold_a_read() {
+    let mut target = stand_in_target("closes-stderr");
+    target.settings.kill_wait = agentic_host::Interval::from_secs(10);
+    let exec = built::<dyn ExecSource>(&target.settings);
+    let process = exec
+        .start(script("exec 2>&-; sleep 120"))
+        .expect("it starts");
+    let mut buffer = [0u8; 64];
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let started = Instant::now();
+        let count = process.read(STDERR, &mut buffer, 100).expect("a read");
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "a read outlasted its own wait"
+        );
+        if count == READ_ENDED {
+            break;
+        }
+        assert_eq!(count, READ_NONE);
+        assert!(Instant::now() < deadline, "the end was never told");
+    }
+    assert!(
+        process.wait(0).expect("an answer").is_none(),
+        "the program runs on"
+    );
+    process.kill().expect("a kill");
+}
+
+/// `AGENTIC_HOST_TEST_NOSH_CONTAINER` names a running container of an image with `echo` and no `sh`.
+#[test]
+fn a_real_container_without_sh_names_guard() {
+    let Ok(container) = std::env::var("AGENTIC_HOST_TEST_NOSH_CONTAINER") else {
+        eprintln!("skipped: AGENTIC_HOST_TEST_NOSH_CONTAINER names no container");
+        return;
+    };
+    without_sh(&ContainerSettings {
+        container: Some(container),
+        engine: std::env::var("AGENTIC_HOST_TEST_ENGINE").ok(),
+        probe_timeout: agentic_host::Interval::from_secs(60),
+        kill_wait: agentic_host::Interval::from_secs(60),
+        ..ContainerSettings::default()
+    });
 }
 
 #[cfg(target_os = "linux")]
