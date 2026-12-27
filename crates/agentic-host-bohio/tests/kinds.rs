@@ -99,12 +99,13 @@ fn each_grown_kind_has_the_generations_of_its_bohio_kind() {
 
 /// A model's schema without its annotations: the two contracts word their documentation each its own way, and
 /// agentic-host marks an environment value sensitive (`writeOnly`, `x-sensitive`: it holds a `Secret`) where Bohío holds
-/// text. Only the shape decides whether one side reads the other's value.
+/// text, and its name as what names the variable in a list (`x-identity`). Only the shape decides whether one side reads
+/// the other's value.
 fn schema<T: Schema>() -> serde_json::Value {
     fn unannotated(value: &mut serde_json::Value) {
         match value {
             serde_json::Value::Object(map) => {
-                for annotation in ["description", "writeOnly", "x-sensitive"] {
+                for annotation in ["description", "writeOnly", "x-sensitive", "x-identity"] {
                     map.remove(annotation);
                 }
                 map.values_mut().for_each(unannotated);

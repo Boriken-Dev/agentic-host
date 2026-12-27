@@ -51,7 +51,8 @@ impl TerminalBridge { pub fn new(source: Arc<dyn bohio_api::TerminalSource>) -> 
   the same test). Offers and lacks, statuses and messages pass through unchanged: the shared words are spelled alike.
   A model that does not read is `GUATIAO_ERR_INTERNAL`.
 - An environment change's value is a `guatiao::Secret` on the host side and plain text in Bohío's model (the schemas
-  differ only by that mark): once handed to a Bohío source it is held and dropped as Bohío holds it, unwiped.
+  differ only by that mark and by the one on the variable's name): once handed to a Bohío source it is held and dropped
+  as Bohío holds it, unwiped.
 - A request's environment changes reach the Bohío source as the last change of each name, where it stood: applying them
   in order means the same, and Bohío's native sources apply every set before every removal.
 

@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   (`ChildTerminal`, which the adb, container and WSL providers use) says `closed` after `kill`. The terminal suite checks
   that a Break and a line are offered or answer `unsupported`, and that a terminal that goes on has no ending. No earlier
   slot moved: each kind's floor hash and earlier generations are what they were.
+- `EnvVar::name` is marked as what names a variable in a list (`x-identity` in its schema), so a form's redacted copy of
+  `env` takes each value back to the variable of that name.
 - `agentic_host::ask`: the `host_asker` and `host_asked` object kinds and the models `Question` and `Identity`, by which a
   terminal source asks whoever opens a terminal. `TerminalSource::open_asking` (generation 1; by default `open`) takes
   the asker, `Terminal::notices` (generation 1; by default none) says what a person should be told, with the model

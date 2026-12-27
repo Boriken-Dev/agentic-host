@@ -1281,7 +1281,8 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "The variable."
+          "description": "The variable.",
+          "x-identity": true
         },
         "value": {
           "type": [
@@ -1378,7 +1379,8 @@
             "properties": {
               "name": {
                 "type": "string",
-                "description": "The variable."
+                "description": "The variable.",
+                "x-identity": true
               },
               "value": {
                 "type": [
@@ -1525,7 +1527,8 @@
             "properties": {
               "name": {
                 "type": "string",
-                "description": "The variable."
+                "description": "The variable.",
+                "x-identity": true
               },
               "value": {
                 "type": [

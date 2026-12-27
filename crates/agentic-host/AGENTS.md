@@ -197,7 +197,9 @@ returns it), never a struct literal. Fields stay public for reading.
   `term` or `leave`, absent `kill`; `reset_signals` absent `true`; `cgroup` absent `false`, a cgroup of its own that ends with the program's tree (Linux, cgroup v2; a source that cannot ignores it). Its `Debug` shows how many words `argv` has and how long `script`
   is, never their text.
 - `EnvVar { name, value: Option<Secret<String>> }`: `EnvVar::set(name, value)`, `EnvVar::remove(name)`. The value is a guatiao
-  `Secret`: wiped on drop, `[redacted]` in `Debug`, marked sensitive in the schema; read it with `.expose()`.
+  `Secret`: wiped on drop, `[redacted]` in `Debug`, marked sensitive in the schema; read it with `.expose()`. `name` is
+  marked as what names a variable in a list (`x-identity`), so a form's redacted copy of the list takes each value back
+  to its own name.
 - `TerminalOpen { program, cwd, clear_env, env, path, on_host_death, cols, rows }`: `Default` (80x24, no program), then `program`,
   `cwd`, `clear_env`, `env`, `path`, `on_host_death`, `size(cols, rows)`. `ProgramSpec { kind, argv, listed }`:
   `ProgramSpec::argv(words)`, `.shell(kind)`, `.listed(bool)`; `Debug` counts `argv`.

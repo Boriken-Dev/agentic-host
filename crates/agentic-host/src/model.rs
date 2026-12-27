@@ -83,6 +83,7 @@ impl SourceInfo {
 #[non_exhaustive]
 pub struct EnvVar {
     /// The variable.
+    #[schema(identity)]
     pub name: String,
     /// Its new value; absent removes it.
     pub value: Option<Secret<String>>,
