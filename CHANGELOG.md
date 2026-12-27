@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `Notice`; the words `terminal::ASKS`, `vocab::ask` and `vocab::severity`. `agentic-host-bohio`'s bridge forwards both to
   Bohío's sources: `who()` reaches them as the host says it, and each question reaches the host cleaned. No earlier slot
   moved: each kind's floor hash is what it was.
+- `ProcessSpawner`, `SpawnedProcess`, `Process`, `Terminal` and `File` are guatiao wrapper kinds. **Source change for an
+  implementor:** beside `impl Process for X`, write `impl ProcessOffers for X {}` (the same for each of the five), or
+  implement `ProcessWrapper` when the calls pass on to another of the kind.
 - `agentic_host::environment::Approval { client, allow, command }` and `EnvironmentInfo::approval`: what a waiting environment
   needs from its operator as data. `agentic-host-bohio`'s `bohio` environment fills it with the id the node sees for the
   client's key, the permissions it needs (`info`, `fs.read`, `fs.write`, `exec`, `shell`) and the exact `bohio peer approve`

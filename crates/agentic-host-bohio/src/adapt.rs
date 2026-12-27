@@ -99,6 +99,8 @@ impl agentic_host::ExecSource for ExecBridge {
 
 struct ProcessBridge(Object<dyn bohio_api::Process>);
 
+impl agentic_host::ProcessOffers for ProcessBridge {}
+
 impl agentic_host::Process for ProcessBridge {
     fn read(&self, stream: u8, dst: &mut [u8], wait_ms: u64) -> Result<i64, ProviderError> {
         self.0.read(stream, dst, wait_ms)
@@ -279,6 +281,8 @@ impl agentic_host::DirReader for DirReaderBridge {
 
 struct FileBridge(Object<dyn bohio_api::File>);
 
+impl agentic_host::FileOffers for FileBridge {}
+
 impl agentic_host::File for FileBridge {
     fn read_at(&self, offset: u64, dst: &mut [u8]) -> Result<u64, ProviderError> {
         self.0.read_at(offset, dst)
@@ -393,6 +397,8 @@ impl bohio_api::Asked for AskedBridge {
 }
 
 struct TerminalSessionBridge(Object<dyn bohio_api::Terminal>);
+
+impl agentic_host::TerminalOffers for TerminalSessionBridge {}
 
 impl agentic_host::Terminal for TerminalSessionBridge {
     fn read(&self, dst: &mut [u8], wait_ms: u64) -> Result<i64, ProviderError> {

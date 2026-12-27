@@ -17,7 +17,7 @@ no providers, no async runtime. `#![forbid(unsafe_code)]`: guatiao's macros gene
 
 Imports: the root re-exports the source traits (`ExecSource`, `FilesSource`, `TerminalSource`), the object kinds
 (`Process`, `Directory`, `File`, `DirReader`, `Terminal`, `Asker`, `Asked`), `Environment`, `EnvironmentInfo`,
-`ProcessSpawner`, `SpawnedProcess`, `SpawnSpec`, `SpawnerInfo`,
+`ProcessSpawner`, `SpawnedProcess`, `SpawnSpec`, `SpawnerInfo`, the `Offers` and `Wrapper` traits of the wrapper kinds,
 the models, `Question`, `Identity`, and `unavailable(msg)` (the `ProviderError` of a source that cannot be used now; a
 method not implemented answers guatiao's `ProviderError::unsupported`). Modules: `ask`, `exec`, `files`, `terminal`,
 `environment`, `spawner`, `model`, `vocab`, `path`, `interval`, and the feature modules above.
@@ -29,6 +29,12 @@ A kind grows only by appending defaulted methods, each marked with the generatio
 kind's `FLOOR_HASH` and later generations' hashes are pinned by `tests/kinds.rs`, and `agentic-host.kinds.json`
 (shipped) describes every kind and model for a provider in another language. A source kind is offered by a registry; an
 `object` kind is a handle one caller owns.
+
+`ProcessSpawner`, `SpawnedProcess`, `Process`, `Terminal` and `File` are guatiao wrapper kinds. An implementation that
+answers every slot itself also writes `impl <Kind>Offers for X {}`. One that passes calls on to another of the same
+kind implements `<Kind>Wrapper` in place of the kind: `const KNOWS: u32` (the newest generation it was written against;
+a later slot runs the kind's default over the wrapper), `fn inner(&self) -> &dyn Kind`, and only the methods it
+changes.
 
 ```rust
 #[guatiao::kind(name = "host_exec")]

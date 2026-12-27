@@ -19,7 +19,7 @@ use guatiao::library::{Object, ProviderError};
 use guatiao::{FromValue, Provider, Schema, Status, ToValue};
 
 use crate::model::{Delivery, SourceInfo, TerminalExit, TerminalOpen};
-use crate::terminal::{Terminal, TerminalSource};
+use crate::terminal::{Terminal, TerminalOffers, TerminalSource};
 use crate::vocab;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -243,6 +243,8 @@ struct FakeSession {
     done: AtomicBool,
     size: Mutex<(u16, u16)>,
 }
+
+impl TerminalOffers for FakeSession {}
 
 impl Terminal for FakeSession {
     fn read(&self, dst: &mut [u8], wait_ms: u64) -> Result<i64, ProviderError> {

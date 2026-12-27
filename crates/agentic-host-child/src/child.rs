@@ -16,7 +16,7 @@ use agentic_host::exec::{READ_ENDED, READ_NONE, STDERR, STDOUT};
 use agentic_host::guatiao::Status;
 use agentic_host::guatiao::library::{Object, ProviderError};
 use agentic_host::model::{Delivery, TerminalExit};
-use agentic_host::{Process, Terminal, unavailable};
+use agentic_host::{Process, ProcessOffers, Terminal, TerminalOffers, unavailable};
 use agentic_host_process::{OnHostDeath, ProcessTree};
 
 /// How a child's output is held and how it is ended. Every bound has a default.
@@ -350,6 +350,8 @@ impl Drop for Child {
     }
 }
 
+impl ProcessOffers for Child {}
+
 impl Process for Child {
     fn read(&self, stream: u8, dst: &mut [u8], wait_ms: u64) -> Result<i64, ProviderError> {
         self.read_stream(stream, dst, Duration::from_millis(wait_ms))
@@ -409,6 +411,8 @@ impl std::fmt::Debug for ChildTerminal {
         f.write_str("ChildTerminal")
     }
 }
+
+impl TerminalOffers for ChildTerminal {}
 
 impl Terminal for ChildTerminal {
     fn read(&self, dst: &mut [u8], wait_ms: u64) -> Result<i64, ProviderError> {

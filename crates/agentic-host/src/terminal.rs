@@ -52,7 +52,7 @@ pub trait TerminalSource: Send + Sync {
 }
 
 /// One open terminal. Every method takes `&self`: the host reads on one thread and writes on another.
-#[guatiao::kind(object, name = "host_terminal_session")]
+#[guatiao::kind(object, name = "host_terminal_session", wrapper)]
 pub trait Terminal: Send + Sync {
     /// Reads output into `dst`, waiting up to `wait_ms` for some. Answers the bytes read; `0` when none came in
     /// time; `-1` when the terminal has ended and nothing more will come.

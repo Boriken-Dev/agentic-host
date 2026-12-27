@@ -39,15 +39,18 @@ pub mod vocab;
 
 pub use ask::{Asked, Asker, Identity, Question};
 pub use environment::{Environment, EnvironmentInfo};
-pub use exec::{ExecSource, Process};
-pub use files::{DirReader, Directory, File, FilesSource};
+pub use exec::{ExecSource, Process, ProcessOffers, ProcessWrapper};
+pub use files::{DirReader, Directory, File, FileOffers, FileWrapper, FilesSource};
 pub use interval::Interval;
 pub use model::{
     Delivery, DirEntryModel, EnvVar, ExecStart, FileStat, Notice, OpenModel, ProgramSpec,
     SourceInfo, TerminalExit, TerminalOpen, TimeModel, VfsStat,
 };
-pub use spawner::{ProcessSpawner, SpawnSpec, SpawnedProcess, SpawnerInfo};
-pub use terminal::{Terminal, TerminalSource};
+pub use spawner::{
+    ProcessSpawner, ProcessSpawnerOffers, ProcessSpawnerWrapper, SpawnSpec, SpawnedProcess,
+    SpawnedProcessOffers, SpawnedProcessWrapper, SpawnerInfo,
+};
+pub use terminal::{Terminal, TerminalOffers, TerminalSource, TerminalWrapper};
 
 use guatiao::Status;
 use guatiao::library::ProviderError;

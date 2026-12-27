@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use agentic_host::guatiao::library::{Object, ProviderError};
 use agentic_host::model::{Delivery, ExecStart, TerminalExit};
-use agentic_host::{Process, unavailable};
+use agentic_host::{Process, ProcessWrapper, unavailable};
 use agentic_host_process::{OnHostDeath, Signal};
 
 use crate::{Child, Client, Pump, capture, start_failure};
@@ -278,17 +278,14 @@ impl<C: Client> Drop for Guarded<C> {
     }
 }
 
-impl<C: Client> Process for Guarded<C> {
-    fn read(&self, stream: u8, dst: &mut [u8], wait_ms: u64) -> Result<i64, ProviderError> {
-        Process::read(&self.main, stream, dst, wait_ms)
-    }
+/// The client's process, with the calls that end it or name it answered on the machine; its streams pass as they are.
+impl<C: Client> ProcessWrapper for Guarded<C> {
+    /// The newest generation of the kind this was written against: a slot added later runs the kind's default over the
+    /// guard, so it cannot end or signal the client without ending or signalling the program on the machine.
+    const KNOWS: u32 = 0;
 
-    fn write(&self, data: &[u8]) -> Result<u64, ProviderError> {
-        Process::write(&self.main, data)
-    }
-
-    fn close_input(&self) -> Result<(), ProviderError> {
-        Process::close_input(&self.main)
+    fn inner(&self) -> &dyn Process {
+        &self.main
     }
 
     fn wait(&self, wait_ms: u64) -> Result<Option<TerminalExit>, ProviderError> {

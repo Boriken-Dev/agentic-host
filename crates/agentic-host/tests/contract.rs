@@ -126,6 +126,8 @@ impl TerminalSource for Liar {
         _request: TerminalOpen,
     ) -> Result<agentic_host::guatiao::library::Object<dyn Terminal>, ProviderError> {
         struct Open;
+        impl agentic_host::TerminalOffers for Open {}
+
         impl Terminal for Open {
             fn read(&self, _dst: &mut [u8], _wait_ms: u64) -> Result<i64, ProviderError> {
                 Ok(0)
@@ -187,6 +189,8 @@ impl TerminalSource for Scripted {
             takes_all: bool,
             signals: bool,
         }
+        impl agentic_host::TerminalOffers for Open {}
+
         impl Terminal for Open {
             fn read(&self, _dst: &mut [u8], _wait_ms: u64) -> Result<i64, ProviderError> {
                 Ok(0)
