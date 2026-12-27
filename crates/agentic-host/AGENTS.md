@@ -65,6 +65,10 @@ pub trait Terminal: Send + Sync {
     fn resize(&self, cols: u16, rows: u16) -> Result<(), _> { unsupported }
     fn signal(&self, name: &str) -> Result<Delivery, _> { unsupported }
     fn notices(&self) -> Result<Vec<Notice>, _> { Ok(vec![]) }         // since 1; asked after a read; each told once
+    fn send_break(&self, millis: u64) -> Result<(), _> { unsupported } // since 2; returns when the Break is over
+    fn line(&self) -> Result<LineModel, _> { unsupported }             // since 2; a serial line's settings
+    fn set_line(&self, line: LineModel) -> Result<LineModel, _> { unsupported }  // since 2; changes what is named
+    fn ending(&self) -> Result<Option<Ending>, _> { Ok(None) }         // since 2; why it is over, when more than an exit
 }
 ```
 
@@ -207,6 +211,11 @@ returns it), never a struct literal. Fields stay public for reading.
   field.
 - `TimeModel { secs, nanos }` (`new`); `VfsStat` (`new(block_size, blocks, blocks_free, blocks_avail)`, `.files(total, free)`,
   `.name_max`).
+- `LineModel { baud_rate, data_bits, parity, stop_bits, flow_control, dtr, rts }`: `Default` (nothing named), then a setter per
+  field. What is absent stays as it is when set and is unknown when read. `parity` is `none`, `odd` or `even`,
+  `flow_control` `none`, `software` or `hardware`.
+- `Ending { why, text }` (`Ending::new(why)`, `.text(text)`): `why` is one of `vocab::ending`. `None` while the terminal goes
+  on and for a program that came to its own end.
 - `Notice { severity, code, text }` (`Notice::new`): `severity` is `vocab::severity::{INFO, WARNING, ERROR}`, `code` a word
   that stays the same, `text` the sentence for the person, with no secret in it.
 
@@ -222,8 +231,9 @@ seconds (`5`) or text with a unit (`500ms`, `30s`, `5m`, `1h`); `Interval::parse
 Text, so a provider in another language sends the same words and a host carries one it does not know. `exec`: `start`, `stdin`,
 `stderr`, `signals`, `shell`, `cwd`, `env`, `listed`, `kill_tree`, `exit_status`, `x11_forward`. `files`: `read`, `write`,
 `confined`, `symlink`, `hard_link`, `set_times`, `set_mode`, `set_readonly`, `statvfs`, `atomic_replace`, `sync`, `list_stats`,
-`posix_paths`. `terminal`: `read`, `write`, `programs`, `resize`, `signals`, `exit_status`, `x11_forward`, `break`, `asks`.
-`file_kind`, `signal` (`interrupt`, `terminate`, `hangup`, `quit`, `user1`, `user2`, `kill`; `ALL`). `ask`: the question
+`posix_paths`. `terminal`: `read`, `write`, `programs`, `resize`, `signals`, `exit_status`, `x11_forward`, `break`, `line`, `asks`.
+`ending`: `exited`, `closed` (somebody closed it), `lost` (the device or the link is gone), `stopped` (the host is
+stopping), `refused`; a host takes a word it does not know as `lost`. `file_kind`, `signal` (`interrupt`, `terminate`, `hangup`, `quit`, `user1`, `user2`, `kill`; `ALL`). `ask`: the question
 kinds `identity`, `password`, `passphrase`, `prompts`; who answers `person`, `program`, `nobody`; the outcomes
 `answered`, `declined`, `cancelled`, `timed_out`, `nobody`. `severity`: `info`, `warning`, `error`.
 
@@ -257,7 +267,7 @@ rules do not) and the edges where Windows' case table differs from Unicode's (th
 `exec(&dyn ExecSource, &ExecStart, &ContractSettings)` (the request is a program that prints and ends by itself),
 `files(&dyn FilesSource, root, &ContractSettings)` (works inside an empty directory the caller made and leaves it empty) and
 `terminal(&dyn TerminalSource, TerminalOpen, &ContractSettings)` and `environment(&dyn Environment, start: Option<&ExecStart>,
-files_root: Option<&str>, &ContractSettings)` (a usable description, the spawner it describes being the one `spawner()` hands out, a part it does not describe, spawner included, answering `unsupported` or
+files_root: Option<&str>, &ContractSettings)` (a usable description, the spawner it describes being the one `spawner()` hands out, a Break and a line's settings only where offered, no `ending` while the terminal goes on; a part it does not describe, spawner included, answering `unsupported` or
 `GONE`, an undeclared capability refused, then the exec and files suites over the parts it describes and the caller gave a
 program or a root for): each panics with a message naming what the source got wrong. They
 check `describe` against behaviour (what it offers it does; what it `lacks` it answers `unsupported`), the failure words, that a
@@ -313,7 +323,8 @@ impl Environment for Composed { /* describe, spawner, start, open_dir, open_term
 
 `library` (register with `Registry::register_local("agentic-host-testing", testing::library)`) holds the provider `fake_terminal`,
 configured with the name of an in-memory link a test reaches with `terminal_link(name)` to play the far end
-(`device_writes`, `typed`, `typed_within`, `set_available`). The links are process-wide by name: give each test its own.
+(`device_writes`, `typed`, `typed_within`, `set_available`, `device_closes`, `device_reopens`). Its session's `ending` is
+`closed` once killed and `lost` once the device closed. The links are process-wide by name: give each test its own.
 
 ## Errors
 

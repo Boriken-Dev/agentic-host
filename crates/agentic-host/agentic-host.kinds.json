@@ -66,7 +66,8 @@
       "name": "host_terminal_session",
       "floor_hash": 1879845119,
       "generations": [
-        2655871301
+        2655871301,
+        577826622
       ],
       "object": true,
       "doc": "One open terminal. Every method takes `&self`: the host reads on one thread and writes on another.",
@@ -176,6 +177,58 @@
             "type": "value"
           },
           "doc": "What a person should be told since this was last asked. It is asked after a read, whatever the read answered.\n\n# Errors\n\nNever, by default."
+        },
+        {
+          "name": "send_break",
+          "required": false,
+          "fallible": true,
+          "since": 2,
+          "args": [
+            {
+              "name": "millis",
+              "type": "u64"
+            }
+          ],
+          "doc": "Holds the line in the Break condition for `millis` milliseconds, and returns when it is over.\n\n# Errors\n\n`UNSUPPORTED` when it has none (the source does not offer `break`), `GONE` when the device went away."
+        },
+        {
+          "name": "line",
+          "required": false,
+          "fallible": true,
+          "since": 2,
+          "args": [],
+          "answer": {
+            "type": "value"
+          },
+          "doc": "The settings of the serial line, those that are known.\n\n# Errors\n\n`UNSUPPORTED` when it is no line (the source does not offer `line`), `GONE` when the device went away."
+        },
+        {
+          "name": "set_line",
+          "required": false,
+          "fallible": true,
+          "since": 2,
+          "args": [
+            {
+              "name": "line",
+              "type": "value",
+              "pass": "borrowed"
+            }
+          ],
+          "answer": {
+            "type": "value"
+          },
+          "doc": "Changes what `line` names of the serial line's settings, for everybody who uses it, and answers them all as\nthey are then. They hold until they are changed again or the source is built anew.\n\n# Errors\n\nAs `line`, and `BAD_VALUE` for a setting no line has. The line is then as it was."
+        },
+        {
+          "name": "ending",
+          "required": false,
+          "fallible": true,
+          "since": 2,
+          "args": [],
+          "answer": {
+            "type": "value"
+          },
+          "doc": "Why the terminal is over, when the source knows more than that its program ended: it was closed, the link to\nthe machine was lost, the device is gone. `None` while it goes on, and for a program that came to its own end.\nIt is asked after `read` answered `-1` or failed and after `exit` answered; a console whose `read` answers `-1`\nends with it.\n\n# Errors\n\nNever, by default."
         }
       ]
     },
@@ -2904,6 +2957,89 @@
         "severity",
         "code",
         "text"
+      ]
+    },
+    "LineModel": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "baud_rate": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "Bits a second."
+        },
+        "data_bits": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "Data bits, 5 to 8."
+        },
+        "parity": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`none`, `odd` or `even`."
+        },
+        "stop_bits": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "1 or 2."
+        },
+        "flow_control": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`none`, `software` (XON/XOFF) or `hardware` (RTS/CTS)."
+        },
+        "dtr": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "The DTR line."
+        },
+        "rts": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "The RTS line."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Ending": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "why": {
+          "type": "string",
+          "description": "One of [`crate::vocab::ending`]; a host takes a word it does not know as `lost`."
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "More of it, for a person."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "why"
       ]
     }
   }

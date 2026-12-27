@@ -26,6 +26,22 @@ pub mod terminal {
     pub const ASKS: &str = "asks";
     /// A BREAK condition can be sent.
     pub const BREAK: &str = "break";
+    /// The terminal is a serial line whose settings can be read and changed.
+    pub const LINE: &str = "line";
+}
+
+/// Why a session is over ([`crate::model::Ending`]).
+pub mod ending {
+    /// The program, or the far side's own session, came to its end.
+    pub const EXITED: &str = "exited";
+    /// Somebody closed it.
+    pub const CLOSED: &str = "closed";
+    /// The device or the link to it is gone.
+    pub const LOST: &str = "lost";
+    /// The host is stopping.
+    pub const STOPPED: &str = "stopped";
+    /// It is not allowed, or not any more.
+    pub const REFUSED: &str = "refused";
 }
 
 /// What a question is about, who answers one and how it ends ([`crate::ask`]).

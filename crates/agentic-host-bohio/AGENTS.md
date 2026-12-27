@@ -40,7 +40,7 @@ impl FilesBridge    { pub fn new(source: Arc<dyn bohio_api::FilesSource>) -> Sel
 impl TerminalBridge { pub fn new(source: Arc<dyn bohio_api::TerminalSource>) -> Self; }
 // TerminalBridge forwards `open_asking`: the host's `Asker` reaches the Bohío source as a `bohio_asker` whose `who` and
 // `answered_by` are what the host says, and each question reaches the host cleaned (`bohio_api::Question::plain`).
-// A session's `notices` come through. The `node` provider's terminals do not ask.
+// A session's `notices`, `send_break`, `line`, `set_line` and `ending` come through. The `node` provider's terminals do not ask.
 ```
 
 - Each forwards every slot of the host kind to the Bohío kind with the same slots (the `bohio_*` and `host_*` table hashes
@@ -153,7 +153,8 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
   node found a shell) and `signals` (when the node lists any); it lacks `listed` and `x11_forward`. Files offer `read`,
   `write`, `set_times`, `set_readonly`, `atomic_replace`, `list_stats`, and `symlink`, `set_mode`, `posix_paths` where the
   node's system has them; they lack `confined`, `hard_link`, `statvfs` and `sync`. Terminals offer `read`, `write`,
-  `programs`, `resize`, `exit_status` and `signals`; they lack `x11_forward` and `break`.
+  `programs`, `resize`, `exit_status` and `signals`; they lack `x11_forward`. `break` and `line` are offered when the node's default
+  terminal source (the one a shell runs on) offers them, else lacked.
 - **Capabilities** (`call`, JSON text in and out): `stats` (arguments `{}`) and `which` (arguments `{"names": ["git"]}`:
   where each is found on the node's own `PATH`).
 - **Programs.** `start` returns once the node says the program started or refuses (`not_found`, `denied`, `io`). `listed`
@@ -165,7 +166,10 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
   `agentic_host::path::Rules` (`..` may not pass the handle: `outside_root`). `read_at` asks for `read_ahead` more and keeps
   the last answer (stale after another writer's change); `write_at` is one write stream; the node's `bad_request` and `io`
   answers are told apart by its wording.
-- **Terminals.** `open_terminal` opens a shell session; with no program the node's first shell runs.
+- **Terminals.** `open_terminal` opens a shell session; with no program the node's first shell runs. `notices` are the node's
+  (the newest 64 are kept until asked). `send_break`, `line` and `set_line` wait `kill_wait` (past the Break's own time) for the
+  node's answer. `ending` is what the node says (nothing for a program that just ended); else `closed` after `kill`; else
+  `lost`, or `refused` for a denial, when the stream broke or ended without an exit.
 
 | `NodeSettings` key | Default | Meaning |
 | --- | --- | --- |
@@ -184,7 +188,7 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
 | `transfer_timeout` | `5m` | a file read or write; not zero |
 | `start_timeout` | `30s` | a program or terminal starting or being refused; not zero |
 | `open_retry` | `10s` | how long a program, terminal or file stream that the link or the node had no room for (the link holds as many streams as it allows; the node is over `max_pending_opens`, `max_streams`, `max_per_protocol` or `max_opens_per_minute`) is asked for again, the pause growing from 50 ms to 1 s; a refusal for any other reason, a grant included, is final at once, and so is `NoProgress` after a stream opened (a program may already run: "the node did not answer", not `BUSY`); `0s` asks once. What stays is `BUSY`, "no room for another stream", never `denied` or "the link is down" |
-| `kill_wait` | `5s` | `kill` and `signal` waiting for the node's answer |
+| `kill_wait` | `5s` | `kill`, `signal`, `send_break`, `line` and `set_line` waiting for the node's answer |
 | `queue_chunks` | `16` | output chunks held ahead of the reader; at least 1 |
 | `read_ahead` | `65536` | bytes a read asks for beyond what the caller wants; `0` asks for exactly that |
 | `list_page` | `256` | entries one listing request asks for; at least 1 |

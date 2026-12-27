@@ -149,6 +149,8 @@ fn each_model_an_adapter_converts_has_the_same_schema_on_both_sides() {
         OpenModel,
         VfsStat,
         Notice,
+        LineModel,
+        Ending,
     );
     assert_eq!(
         schema::<agentic_host::Question>(),
@@ -178,6 +180,14 @@ fn the_shared_words_are_spelled_alike() {
         (host::terminal::SIGNALS, bohio::terminal::SIGNALS),
         (host::terminal::EXIT_STATUS, bohio::terminal::EXIT_STATUS),
         (host::terminal::PROGRAMS, bohio::terminal::PROGRAMS),
+        (host::terminal::X11_FORWARD, bohio::terminal::X11_FORWARD),
+        (host::terminal::BREAK, bohio::terminal::BREAK),
+        (host::terminal::LINE, bohio::terminal::LINE),
+        (host::ending::EXITED, bohio::ending::EXITED),
+        (host::ending::CLOSED, bohio::ending::CLOSED),
+        (host::ending::LOST, bohio::ending::LOST),
+        (host::ending::STOPPED, bohio::ending::STOPPED),
+        (host::ending::REFUSED, bohio::ending::REFUSED),
         (host::exec::START, bohio::exec::START),
         (host::exec::STDIN, bohio::exec::STDIN),
         (host::exec::STDERR, bohio::exec::STDERR),

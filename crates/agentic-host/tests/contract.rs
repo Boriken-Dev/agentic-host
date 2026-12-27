@@ -163,6 +163,8 @@ struct Scripted {
     writes: bool,
     takes_all: bool,
     signals: bool,
+    /// The terminal says why it is over while it goes on.
+    over: bool,
 }
 
 impl Scripted {
@@ -172,6 +174,7 @@ impl Scripted {
         writes: true,
         takes_all: true,
         signals: true,
+        over: false,
     };
 }
 
@@ -188,6 +191,7 @@ impl TerminalSource for Scripted {
             writes: bool,
             takes_all: bool,
             signals: bool,
+            over: bool,
         }
         impl agentic_host::TerminalOffers for Open {}
 
@@ -215,11 +219,17 @@ impl TerminalSource for Scripted {
                     Err(ProviderError::unsupported("no signal"))
                 }
             }
+            fn ending(&self) -> Result<Option<agentic_host::Ending>, ProviderError> {
+                Ok(self
+                    .over
+                    .then(|| agentic_host::Ending::new(vocab::ending::LOST)))
+            }
         }
         Ok(Open {
             writes: self.writes,
             takes_all: self.takes_all,
             signals: self.signals,
+            over: self.over,
         }
         .into_object())
     }
@@ -398,4 +408,39 @@ impl agentic_host::Environment for NoSpawner {
 #[should_panic(expected = "describes a spawner")]
 fn an_environment_that_describes_a_spawner_it_does_not_hand_out_fails_the_suite() {
     contract::environment(&NoSpawner, None, None, &ContractSettings::default());
+}
+
+#[test]
+#[should_panic(expected = "offers `break` and fails it")]
+fn a_terminal_that_offers_a_break_and_has_none_fails_the_suite() {
+    terminal_suite(&Scripted {
+        offers: &[
+            vocab::terminal::READ,
+            vocab::terminal::WRITE,
+            vocab::terminal::BREAK,
+        ],
+        ..Scripted::FULL
+    });
+}
+
+#[test]
+#[should_panic(expected = "offers `line`")]
+fn a_terminal_that_offers_a_line_and_is_none_fails_the_suite() {
+    terminal_suite(&Scripted {
+        offers: &[
+            vocab::terminal::READ,
+            vocab::terminal::WRITE,
+            vocab::terminal::LINE,
+        ],
+        ..Scripted::FULL
+    });
+}
+
+#[test]
+#[should_panic(expected = "it goes on and says it is over")]
+fn a_terminal_that_says_it_is_over_while_it_goes_on_fails_the_suite() {
+    terminal_suite(&Scripted {
+        over: true,
+        ..Scripted::FULL
+    });
 }

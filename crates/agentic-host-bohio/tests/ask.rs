@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! What a Bohío terminal source asks reaches the host's asker through the bridge, its answer comes back, and what the
-//! session has to tell the person comes through.
+//! session has to tell the person, its serial line and why it ended come through.
 
 #![forbid(unsafe_code)]
 
@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agentic_host::guatiao::library::{Object, ProviderError};
 use agentic_host::guatiao::{Map, Status, Text, TryAsRef};
-use agentic_host::model::{Notice, TerminalOpen};
+use agentic_host::model::{Ending, LineModel, Notice, TerminalOpen};
 use agentic_host::{Asked, Asker, Question, TerminalSource, vocab};
 use agentic_host_bohio::TerminalBridge;
 use bohio_api::testing::{FakeTerminal, FakeTerminalConfig, terminal_link};
@@ -200,4 +200,46 @@ fn what_a_bohio_session_tells_the_person_comes_through() {
         "each is told once"
     );
     terminal.kill().expect("killed");
+}
+
+#[test]
+fn a_bohio_lines_break_settings_and_ending_come_through() {
+    let inner = FakeTerminal::try_from(FakeTerminalConfig {
+        link: "bridge-line".to_owned(),
+        console: true,
+    })
+    .expect("the fake console");
+    let terminal = TerminalBridge::new(Arc::new(inner))
+        .open(TerminalOpen::default())
+        .expect("opened");
+    let link = terminal_link("bridge-line");
+
+    terminal.send_break(7).expect("a Break");
+    assert_eq!(link.breaks(), [7]);
+
+    let line = terminal.line().expect("the line");
+    assert_eq!(line, LineModel::default().baud_rate(115_200).parity("none"));
+    let changed = terminal
+        .set_line(LineModel::default().baud_rate(9_600))
+        .expect("changed");
+    assert_eq!(
+        changed,
+        LineModel::default().baud_rate(9_600).parity("none")
+    );
+    let refused = terminal
+        .set_line(LineModel::default().parity("mark"))
+        .expect_err("a parity no line has");
+    assert_eq!(refused.status, Status::GUATIAO_ERR_BAD_VALUE, "{refused:?}");
+
+    assert_eq!(terminal.ending().expect("asked"), None, "it goes on");
+    link.end_with(bohio_api::model::Ending {
+        why: vocab::ending::LOST.to_owned(),
+        text: Some("the adapter was pulled out".to_owned()),
+    });
+    let mut buffer = [0_u8; 16];
+    assert_eq!(terminal.read(&mut buffer, 1_000).expect("read"), -1);
+    assert_eq!(
+        terminal.ending().expect("asked"),
+        Some(Ending::new(vocab::ending::LOST).text("the adapter was pulled out"))
+    );
 }

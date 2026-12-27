@@ -315,6 +315,108 @@ impl Delivery {
     }
 }
 
+/// The settings of a serial line. One that is absent stays as it is when they are set, and is not known when they are
+/// read.
+#[derive(ToValue, FromValue, Schema, Debug, Clone, Default, PartialEq, Eq)]
+#[map(crate = ::guatiao)]
+#[non_exhaustive]
+pub struct LineModel {
+    /// Bits a second.
+    pub baud_rate: Option<u64>,
+    /// Data bits, 5 to 8.
+    pub data_bits: Option<u64>,
+    /// `none`, `odd` or `even`.
+    pub parity: Option<String>,
+    /// 1 or 2.
+    pub stop_bits: Option<u64>,
+    /// `none`, `software` (XON/XOFF) or `hardware` (RTS/CTS).
+    pub flow_control: Option<String>,
+    /// The DTR line.
+    pub dtr: Option<bool>,
+    /// The RTS line.
+    pub rts: Option<bool>,
+}
+
+impl LineModel {
+    /// The speed, in bits a second.
+    #[must_use]
+    pub const fn baud_rate(mut self, baud_rate: u64) -> Self {
+        self.baud_rate = Some(baud_rate);
+        self
+    }
+
+    /// The data bits.
+    #[must_use]
+    pub const fn data_bits(mut self, data_bits: u64) -> Self {
+        self.data_bits = Some(data_bits);
+        self
+    }
+
+    /// The parity: `none`, `odd` or `even`.
+    #[must_use]
+    pub fn parity(mut self, parity: &str) -> Self {
+        self.parity = Some(parity.to_owned());
+        self
+    }
+
+    /// The stop bits.
+    #[must_use]
+    pub const fn stop_bits(mut self, stop_bits: u64) -> Self {
+        self.stop_bits = Some(stop_bits);
+        self
+    }
+
+    /// The flow control: `none`, `software` or `hardware`.
+    #[must_use]
+    pub fn flow_control(mut self, flow_control: &str) -> Self {
+        self.flow_control = Some(flow_control.to_owned());
+        self
+    }
+
+    /// Whether the DTR line is up.
+    #[must_use]
+    pub const fn dtr(mut self, dtr: bool) -> Self {
+        self.dtr = Some(dtr);
+        self
+    }
+
+    /// Whether the RTS line is up.
+    #[must_use]
+    pub const fn rts(mut self, rts: bool) -> Self {
+        self.rts = Some(rts);
+        self
+    }
+}
+
+/// Why a session is over.
+#[derive(ToValue, FromValue, Schema, Debug, Clone, Default, PartialEq, Eq)]
+#[map(crate = ::guatiao)]
+#[non_exhaustive]
+pub struct Ending {
+    /// One of [`crate::vocab::ending`]; a host takes a word it does not know as `lost`.
+    pub why: String,
+    /// More of it, for a person.
+    pub text: Option<String>,
+}
+
+impl Ending {
+    /// Over because of `why`, one of [`crate::vocab::ending`].
+    #[must_use]
+    pub fn new(why: &str) -> Self {
+        Self {
+            why: why.to_owned(),
+            text: None,
+        }
+    }
+
+    /// With more of it, for a person.
+    #[must_use]
+    pub fn text(mut self, text: &str) -> Self {
+        self.text = Some(text.to_owned());
+        self
+    }
+}
+
 /// Something a person should be told while a session goes on. It is never written into a terminal's output.
 #[derive(ToValue, FromValue, Schema, Debug, Clone, Default, PartialEq, Eq)]
 #[map(crate = ::guatiao)]

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `Terminal::send_break`, `line`, `set_line` and `ending` (generation 2, each with a default, so an implementor changes
+  nothing), the models `LineModel` and `Ending`, the word `terminal::LINE` and `vocab::ending`, as Bohío's terminals have
+  them. `agentic-host-bohio`'s bridge forwards all four; the `node` provider's terminals carry them and the node's
+  notices, and offer `break` and `line` when the node's default terminal source does. The terminal suite checks
+  that a Break and a line are offered or answer `unsupported`, and that a terminal that goes on has no ending. No earlier
+  slot moved: each kind's floor hash and earlier generations are what they were.
 - `agentic_host::ask`: the `host_asker` and `host_asked` object kinds and the models `Question` and `Identity`, by which a
   terminal source asks whoever opens a terminal. `TerminalSource::open_asking` (generation 1; by default `open`) takes
   the asker, `Terminal::notices` (generation 1; by default none) says what a person should be told, with the model
@@ -75,8 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `bohio` at 2c241442, `guatiao` at cf1b1c9d, `cabuya` at 67235bae and `coqui-transport` at c4b765e7: one set, one
-  copy of each library in a build.
+- `bohio` at 47d3bc60, `guatiao` at 60dded53, `cabuya` at 0596853f, `coqui-transport` at 518f6b69 and `coqui-peer` at
+  0af42bb8: one set, one copy of each library in a build.
 - `agentic-host-process`: a program's guardian (Unix) ends once no process of the program's group is left, not only with
   the host: a host that lives on kept one process for every program that had ended by itself, each holding a copy of the
   memory the host wrote since. What a program leaves behind in its group is guarded as before.

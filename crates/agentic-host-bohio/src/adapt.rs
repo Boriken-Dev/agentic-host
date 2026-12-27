@@ -432,6 +432,22 @@ impl agentic_host::Terminal for TerminalSessionBridge {
     fn notices(&self) -> Result<Vec<host::Notice>, ProviderError> {
         convert_all(&self.0.notices()?)
     }
+
+    fn send_break(&self, millis: u64) -> Result<(), ProviderError> {
+        self.0.send_break(millis)
+    }
+
+    fn line(&self) -> Result<host::LineModel, ProviderError> {
+        convert(&self.0.line()?)
+    }
+
+    fn set_line(&self, line: host::LineModel) -> Result<host::LineModel, ProviderError> {
+        convert(&self.0.set_line(convert(&line)?)?)
+    }
+
+    fn ending(&self) -> Result<Option<host::Ending>, ProviderError> {
+        convert_some(self.0.ending()?.as_ref())
+    }
 }
 
 /// The three bridges over one Bohío source that is all three kinds, which the providers of this crate hold.

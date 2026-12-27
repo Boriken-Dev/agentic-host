@@ -40,6 +40,7 @@ pub struct Link {
     /// What `info` answers.
     pub info: Arc<Info>,
     path: Arc<std::ffi::OsString>,
+    sources: Arc<bohio::access::Sources>,
     served: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -72,8 +73,19 @@ impl Link {
             shells: Arc::new(shells),
             info: Arc::new(info),
             path: Arc::new(std::env::var_os("PATH").unwrap_or_default()),
+            sources: Arc::new(bohio::access::Sources::default()),
             served: Mutex::new(Vec::new()),
         }
+    }
+
+    /// The same node with `source` as its default terminal source.
+    pub fn with_terminal(mut self, source: Arc<dyn bohio_api::TerminalSource>) -> Self {
+        self.sources = Arc::new(
+            bohio::access::Sources::default()
+                .with_terminal("test", source)
+                .with_access(bohio::access::Capability::Terminal, ["test"]),
+        );
+        self
     }
 }
 
@@ -110,8 +122,8 @@ impl Open for Link {
             Arc::clone(&self.info),
         );
         let (shells, sessions) = (Arc::clone(&self.shells), Arc::clone(&self.sessions));
+        let sources = Arc::clone(&self.sources);
         let handle = std::thread::spawn(move || {
-            let sources = bohio::access::Sources::default();
             match name.as_str() {
                 protocol::EXEC => {
                     let context = exec::Context {

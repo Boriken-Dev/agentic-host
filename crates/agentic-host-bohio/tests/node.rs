@@ -26,12 +26,16 @@ use std::time::{Duration, Instant};
 
 use agentic_host::contract::{self, ContractSettings};
 use agentic_host::environment::State;
+use agentic_host::guatiao::Status;
 use agentic_host::guatiao::library::{Object, ProviderError};
-use agentic_host::model::{ExecStart, ProgramSpec, SourceInfo, TerminalOpen};
+use agentic_host::model::{
+    Ending, ExecStart, LineModel, Notice, ProgramSpec, SourceInfo, TerminalOpen,
+};
 use agentic_host::spawner::{ErrorOutput, READ_TIMED_OUT, SecretBytes, SpawnSpec};
-use agentic_host::{Environment, Terminal, TerminalSource};
+use agentic_host::{Environment, Terminal, TerminalSource, vocab};
 use agentic_host_bohio::{Node, NodeSettings};
 use bohio::policy::{Grant, Permission};
+use bohio_api::testing::{FakeTerminal, FakeTerminalConfig, terminal_link};
 use bohio_proto::info::{Info, ShellInfo};
 use bohio_proto::shell::ShellKind;
 use bohio_proto::signal::Signal;
@@ -172,6 +176,151 @@ fn an_environment_over_memory_channels_passes_the_suites() {
     let link = Link::new(Grant::allowing(GRANT).with_fs_roots([dir.path()]), info());
     let environment = Node::over(Arc::new(link), NodeSettings::default()).expect("an environment");
     suites("memory", &environment, &text(&files));
+}
+
+/// Bohío's fake console, taking the program a node's shell names and running none.
+struct Console(FakeTerminal);
+
+impl bohio_api::TerminalSource for Console {
+    fn describe(&self) -> Result<bohio_api::model::SourceInfo, ProviderError> {
+        let mut info = bohio_api::TerminalSource::describe(&self.0)?;
+        info.lacks.retain(|word| word != vocab::terminal::PROGRAMS);
+        info.offers.push(vocab::terminal::PROGRAMS.to_owned());
+        Ok(info)
+    }
+
+    fn open(
+        &self,
+        mut request: bohio_api::model::TerminalOpen,
+    ) -> Result<Object<dyn bohio_api::Terminal>, ProviderError> {
+        request.program = None;
+        bohio_api::TerminalSource::open(&self.0, request)
+    }
+}
+
+/// Asks `terminal` again until `done` takes what it answers.
+fn until<T: std::fmt::Debug>(
+    what: &str,
+    mut ask: impl FnMut() -> T,
+    done: impl Fn(&T) -> bool,
+) -> T {
+    let end = Instant::now() + DEADLINE;
+    loop {
+        let answer = ask();
+        if done(&answer) {
+            return answer;
+        }
+        assert!(Instant::now() < end, "{what}: {answer:?}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_nodes_serial_line_is_a_terminals_break_settings_notices_and_ending() {
+    let console = FakeTerminal::try_from(FakeTerminalConfig {
+        link: "node-line".to_owned(),
+        console: true,
+    })
+    .expect("the fake console");
+    let mut facts = info();
+    let mut source = bohio_proto::info::SourceEntry::default();
+    source.name = "test".to_owned();
+    source.default = true;
+    source.available = true;
+    source.offers = vec![
+        vocab::terminal::BREAK.to_owned(),
+        vocab::terminal::LINE.to_owned(),
+    ];
+    facts.access.terminal = vec![source];
+    let link = Link::new(Grant::allowing(GRANT), facts).with_terminal(Arc::new(Console(console)));
+    let node = Node::over(Arc::new(link), NodeSettings::default()).expect("an environment");
+    let offered = node
+        .describe()
+        .expect("described")
+        .terminal
+        .expect("terminals");
+    assert!(
+        offered
+            .offers
+            .iter()
+            .any(|word| word == vocab::terminal::BREAK)
+            && offered
+                .offers
+                .iter()
+                .any(|word| word == vocab::terminal::LINE),
+        "{offered:?}"
+    );
+    let fake = terminal_link("node-line");
+    let terminal = node.open_terminal(shell_terminal()).expect("opened");
+
+    terminal.send_break(7).expect("a Break");
+    assert_eq!(fake.breaks(), [7]);
+    let long = terminal
+        .send_break(60_000)
+        .expect_err("longer than a node holds one");
+    assert_eq!(long.status, Status::GUATIAO_ERR_BAD_VALUE, "{long:?}");
+
+    let line = terminal.line().expect("the line");
+    assert_eq!(line, LineModel::default().baud_rate(115_200).parity("none"));
+    let changed = terminal
+        .set_line(LineModel::default().baud_rate(9_600))
+        .expect("changed");
+    assert_eq!(
+        changed,
+        LineModel::default().baud_rate(9_600).parity("none")
+    );
+    let past = terminal
+        .set_line(LineModel::default().data_bits(4_000))
+        .expect_err("more data bits than the wire carries");
+    assert_eq!(past.status, Status::GUATIAO_ERR_BAD_VALUE, "{past:?}");
+
+    fake.say(bohio_api::model::Notice {
+        severity: vocab::severity::WARNING.to_owned(),
+        code: "not_encrypted".to_owned(),
+        text: "this line is not encrypted".to_owned(),
+    });
+    fake.device_writes(b"x");
+    let mut buffer = [0_u8; 16];
+    let told = until(
+        "the notice",
+        || {
+            let _ = terminal.read(&mut buffer, 20);
+            terminal.notices().expect("notices")
+        },
+        |told| !told.is_empty(),
+    );
+    assert_eq!(
+        told,
+        [Notice::new(
+            "warning",
+            "not_encrypted",
+            "this line is not encrypted"
+        )]
+    );
+
+    assert_eq!(terminal.ending().expect("asked"), None, "it goes on");
+    fake.end_with(bohio_api::model::Ending {
+        why: vocab::ending::LOST.to_owned(),
+        text: Some("the adapter was pulled out".to_owned()),
+    });
+    until(
+        "the end",
+        || terminal.read(&mut buffer, 20).expect("read"),
+        |read| *read == -1,
+    );
+    assert_eq!(
+        terminal.ending().expect("asked"),
+        Some(Ending::new(vocab::ending::LOST).text("the adapter was pulled out"))
+    );
+
+    // Ended by the caller: closed.
+    fake.device_reopens();
+    let terminal = node.open_terminal(shell_terminal()).expect("opened again");
+    terminal.kill().expect("killed");
+    assert_eq!(
+        terminal.ending().expect("asked").map(|ending| ending.why),
+        Some(vocab::ending::CLOSED.to_owned())
+    );
 }
 
 /// A child process whose output is read on a thread and which is killed when dropped.

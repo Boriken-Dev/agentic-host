@@ -115,10 +115,10 @@ impl Source for Frames {
                 Ok(Some(Event::Stdout(bytes))) => Ok(Some(Frame::Output(0, bytes))),
                 Ok(Some(Event::Stderr(bytes))) => Ok(Some(Frame::Output(1, bytes))),
                 Ok(Some(Event::Signalled(signalled))) => Ok(Some(Frame::Signalled(signalled))),
-                Ok(Some(Event::Exit(exit))) => Ok(Some(Frame::Exit(TerminalExit::new(
-                    exit.code.map(i64::from),
-                    exit.signal.map(i64::from),
-                )))),
+                Ok(Some(Event::Exit(exit))) => Ok(Some(Frame::Exit(
+                    TerminalExit::new(exit.code.map(i64::from), exit.signal.map(i64::from)),
+                    None,
+                ))),
                 // `Started` is read by `start`; a frame this client does not know is skipped by the client.
                 Ok(Some(_)) => continue,
                 Ok(None) => Err(None),

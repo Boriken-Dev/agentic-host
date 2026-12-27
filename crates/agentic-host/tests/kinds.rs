@@ -22,8 +22,8 @@ use agentic_host::files::{DirReaderVtable, DirectoryVtable, FileVtable, FilesSou
 use agentic_host::guatiao::library::Kind;
 use agentic_host::guatiao::{Alloc, Schema};
 use agentic_host::model::{
-    Delivery, DirEntryModel, EnvVar, ExecStart, FileStat, Notice, OpenModel, ProgramSpec,
-    SourceInfo, TerminalExit, TerminalOpen, TimeModel, VfsStat,
+    Delivery, DirEntryModel, Ending, EnvVar, ExecStart, FileStat, LineModel, Notice, OpenModel,
+    ProgramSpec, SourceInfo, TerminalExit, TerminalOpen, TimeModel, VfsStat,
 };
 use agentic_host::spawner::{
     ErrorOutput, FileInfo, HarnessNotice, LinkState, NoticeKind, ProcessExit, ProcessSpawnerVtable,
@@ -53,7 +53,7 @@ const HASHES: [(&str, u32); 13] = [
 /// The hash of each later generation of the kinds that grew, by the word's place in the table.
 const GROWN: [(&str, &[u32]); 2] = [
     ("host_terminal", &[3_574_867_261]),
-    ("host_terminal_session", &[2_655_871_301]),
+    ("host_terminal_session", &[2_655_871_301, 577_826_622]),
 ];
 
 fn actual() -> [(&'static str, u32); 13] {
@@ -112,6 +112,8 @@ fn models() -> String {
         one::<Question>("Question"),
         one::<Identity>("Identity"),
         one::<Notice>("Notice"),
+        one::<LineModel>("LineModel"),
+        one::<Ending>("Ending"),
     ]
     .join(",")
 }

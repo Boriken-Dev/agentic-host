@@ -43,8 +43,8 @@ pub use exec::{ExecSource, Process, ProcessOffers, ProcessWrapper};
 pub use files::{DirReader, Directory, File, FileOffers, FileWrapper, FilesSource};
 pub use interval::Interval;
 pub use model::{
-    Delivery, DirEntryModel, EnvVar, ExecStart, FileStat, Notice, OpenModel, ProgramSpec,
-    SourceInfo, TerminalExit, TerminalOpen, TimeModel, VfsStat,
+    Delivery, DirEntryModel, Ending, EnvVar, ExecStart, FileStat, LineModel, Notice, OpenModel,
+    ProgramSpec, SourceInfo, TerminalExit, TerminalOpen, TimeModel, VfsStat,
 };
 pub use spawner::{
     ProcessSpawner, ProcessSpawnerOffers, ProcessSpawnerWrapper, SpawnSpec, SpawnedProcess,
