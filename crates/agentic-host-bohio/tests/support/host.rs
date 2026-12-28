@@ -36,6 +36,11 @@ impl Host {
     /// A node with `config`, listening on a free loopback port.
     pub fn start(config: NodeConfig) -> Self {
         let identity = Identity::generate(Method::DEFAULT).expect("an identity");
+        Self::start_as(config, identity, "tcp://127.0.0.1:0")
+    }
+
+    /// A node with `config` that proves itself as `identity` and listens at `endpoint`.
+    pub fn start_as(config: NodeConfig, identity: Identity, endpoint: &str) -> Self {
         let id = identity.peer_id();
         let keys = Arc::new(MemoryKeys::new());
         let grants = Arc::new(MemoryGrants::new());
@@ -45,7 +50,7 @@ impl Host {
                 .with_path(std::env::var_os("PATH").unwrap_or_default()),
         );
         let entry = ListenConfig {
-            endpoint: "tcp://127.0.0.1:0".to_owned(),
+            endpoint: endpoint.to_owned(),
             ..ListenConfig::default()
         };
         let (listening, bound) =
@@ -73,6 +78,22 @@ impl Host {
         }
     }
 
+    /// Where the node listens, as an endpoint a client dials.
+    pub fn endpoint(&self) -> String {
+        format!("tcp://{}", self.address)
+    }
+
+    /// The id the node proves.
+    pub const fn id(&self) -> PeerId {
+        self.id
+    }
+
+    /// Accepts `peer`, holding `grant`.
+    pub fn accept(&self, peer: PeerId, grant: Grant) {
+        self.keys.accept(peer);
+        self.grants.set(peer, grant);
+    }
+
     /// A new peer holding `grant`, linked to the node with the client's default settings.
     pub fn link(&self, grant: Grant) -> Connection {
         self.link_with(grant, &Settings::default())
@@ -81,8 +102,7 @@ impl Host {
     /// As [`Host::link`], with the link settings `settings`.
     pub fn link_with(&self, grant: Grant, settings: &Settings) -> Connection {
         let identity = Identity::generate(Method::DEFAULT).expect("an identity");
-        self.keys.accept(identity.peer_id());
-        self.grants.set(identity.peer_id(), grant);
+        self.accept(identity.peer_id(), grant);
         let proof = Proof::builder(identity)
             .responders(Trust::pinned([self.id]))
             .build()

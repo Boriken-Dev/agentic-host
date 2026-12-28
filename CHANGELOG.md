@@ -99,6 +99,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `agentic-host-bohio`: the `node` provider dials a node again whichever call comes first after the node was restarted. A program,
+  a directory, a terminal or a `call` asked for before `describe` waited for ever, holding every later call on that
+  environment.
 - `agentic-host-container`: a program started with `docker exec` or `podman exec` no longer goes on in the container when
   its client is ended. It starts through a small `sh` guard that keeps its group's id: a cancel, a time limit, a drop,
   `kill`, `signal` and `kill_tree` reach the program and what it started, `pid` answers its id in the container, and a host
