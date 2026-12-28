@@ -86,8 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `bohio` at ac1e78a0, `guatiao` at ff2fb24a, `cabuya` at 0596853f, `coqui-transport` at 518f6b69 and `coqui-peer` at
-  0af42bb8: one set, one copy of each library in a build.
+- `bohio` at 11654e06, `guatiao` at 846de4a4, `cabuya` at dd94f6e4, `coqui-transport` at c8b38297 and `coqui-peer` at
+  51447094: one set, one copy of each library in a build, with no `[patch.crates-io]` line for `coqui-peer`. cabuya no longer
+  polls a link that is idle.
 - `agentic-host-bohio`: every setting of the `ssh` and `serial` providers has a title for a form, and those a person seldom
   changes (times, limits, the DTR and RTS lines) are marked advanced. No key, default or table hash changed.
 - `agentic-host-process`: a program's guardian (Unix) ends once no process of the program's group is left, not only with
