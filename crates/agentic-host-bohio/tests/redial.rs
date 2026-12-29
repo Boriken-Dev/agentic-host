@@ -13,7 +13,6 @@
 #[path = "support/host.rs"]
 mod support_host;
 
-use std::path::PathBuf;
 use std::sync::{Arc, Barrier, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -26,6 +25,7 @@ use agentic_host_bohio::{Node, NodeSettings};
 use bohio::config::NodeConfig;
 use bohio::policy::{Grant, Permission};
 use cabuya::auth::{Identity, Method};
+use coqui_peer::storage::Folder;
 use support_host::Host;
 
 const SHELL: &str = if cfg!(windows) { "cmd" } else { "sh" };
@@ -57,8 +57,7 @@ impl Restarted {
     }
 
     fn key(dir: &tempfile::TempDir, name: &str) -> Identity {
-        let path: PathBuf = dir.path().join(name);
-        Identity::open_or_create(&path, Method::DEFAULT).expect("a key")
+        Identity::open_or_create(&Folder::at(dir.path()), name, Method::DEFAULT).expect("a key")
     }
 
     fn serve(dir: &tempfile::TempDir, endpoint: &str) -> Host {

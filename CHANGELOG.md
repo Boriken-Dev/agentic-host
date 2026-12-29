@@ -86,8 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `bohio` at 9e8558a9, `guatiao` at bb8157da, `cabuya` at f4ed5d98, `coqui-transport` at c8b38297 and `coqui-peer` at
-  51447094: one set, one copy of each library in a build, with no `[patch.crates-io]` line for `coqui-peer`. cabuya no longer
+- `bohio` at 4687d436, `guatiao` at 66e2cbd9, `cabuya` at 8ae5fbe8, `coqui-transport` at c8b38297 and `coqui-peer` at
+  9e9f2066: one set, one copy of each library in a build, with no `[patch.crates-io]` line for `coqui-peer`. cabuya no longer
   polls a link that is idle.
 - `agentic-host-bohio`: every setting of the `ssh` and `serial` providers has a title for a form, and those a person seldom
   changes (times, limits, the DTR and RTS lines) are marked advanced. No key, default or table hash changed.

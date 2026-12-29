@@ -40,6 +40,7 @@ use bohio_proto::info::{Info, ShellInfo};
 use bohio_proto::shell::ShellKind;
 use bohio_proto::signal::Signal;
 use cabuya::auth::{Identity, Method};
+use coqui_peer::storage::Folder;
 use support_link::Link;
 
 /// A temporary directory only this account may use: a node refuses a configuration or data directory another account
@@ -487,10 +488,11 @@ fn an_environment_over_a_serving_node_passes_the_suites() {
     }
     // The client key is made here, never one of a person's: its file is read by the provider.
     let identity = dir.path().join("client-identity");
-    let client = Identity::open_or_create(&identity, Method::DEFAULT)
-        .expect("a client key")
-        .peer_id()
-        .to_string();
+    let client =
+        Identity::open_or_create(&Folder::at(dir.path()), "client-identity", Method::DEFAULT)
+            .expect("a client key")
+            .peer_id()
+            .to_string();
     let serving = serve(&program, dir.path(), &client, &root, ALLOWED);
 
     let mut settings = settings_for(&serving, &identity);
@@ -550,10 +552,11 @@ fn an_unpinned_node_a_missing_key_and_a_refused_key_are_said_in_describe() {
     let root = dir.path().join("root");
     std::fs::create_dir_all(&root).expect("a directory");
     let identity = dir.path().join("client-identity");
-    let client = Identity::open_or_create(&identity, Method::DEFAULT)
-        .expect("a client key")
-        .peer_id()
-        .to_string();
+    let client =
+        Identity::open_or_create(&Folder::at(dir.path()), "client-identity", Method::DEFAULT)
+            .expect("a client key")
+            .peer_id()
+            .to_string();
     let serving = serve(&program, dir.path(), &client, &root, ALLOWED);
 
     // The provider needs a pin or an explicit refusal to pin, an endpoint and a key file.
@@ -577,10 +580,14 @@ fn an_unpinned_node_a_missing_key_and_a_refused_key_are_said_in_describe() {
 
     // The waiting state carries the id the node sees for that key and the command that approves it, and the words are
     // built from them.
-    let stranger_id = Identity::open_or_create(&stranger, Method::DEFAULT)
-        .expect("the key the provider made")
-        .peer_id()
-        .to_string();
+    let stranger_id = Identity::open_or_create(
+        &Folder::at(dir.path()),
+        "stranger-identity",
+        Method::DEFAULT,
+    )
+    .expect("the key the provider made")
+    .peer_id()
+    .to_string();
     let approval = described.approval.clone().expect("an approval to ask for");
     assert_eq!(approval.client, stranger_id);
     assert_eq!(
