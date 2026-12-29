@@ -24,9 +24,9 @@ native = ["dep:bohio"]
 # This computer as an `environment`: `native`'s programs, files and terminals composed, with this machine's facts.
 local = ["native", "agentic-host/spawner"]
 # A machine reached over SSH: Bohío's `ssh` provider (programs, SFTP files, terminals).
-ssh = ["dep:bohio-provider-ssh"]
+ssh = ["dep:bohio-ssh"]
 # A serial console: Bohío's `serial` provider (a terminal).
-serial = ["dep:bohio-provider-serial"]
+serial = ["dep:bohio-serial"]
 # A machine reached through a Bohío node over its authenticated link, as an `environment`.
 node = [
     "agentic-host/spawner",
@@ -44,8 +44,8 @@ node = [
 agentic-host.workspace = true
 bohio-api.workspace = true
 bohio = { workspace = true, optional = true }
-bohio-provider-ssh = { workspace = true, optional = true }
-bohio-provider-serial = { workspace = true, optional = true }
+bohio-ssh = { workspace = true, optional = true }
+bohio-serial = { workspace = true, optional = true }
 bohio-client = { workspace = true, optional = true }
 bohio-proto = { workspace = true, optional = true }
 cabuya = { workspace = true, optional = true }
