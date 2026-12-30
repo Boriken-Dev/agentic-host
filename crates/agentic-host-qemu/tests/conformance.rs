@@ -15,6 +15,7 @@
 
 mod support;
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use agentic_host::contract::{self, ContractSettings};
@@ -178,6 +179,14 @@ fn files_suite(target: &Target) {
     let _ = std::fs::remove_dir_all(&target.scratch);
 }
 
+/// Digits no other target, test or run on this machine uses at the same time: the stand-in's programs and those of a
+/// real `qemu-ga` run side by side here, and a search by name sees them all.
+fn mark() -> String {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let nth = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{}{nth:03}", std::process::id())
+}
+
 /// What the suites do not ask.
 fn behaviour(target: &Target) {
     let exec = built::<dyn ExecSource>(&target.settings);
@@ -247,10 +256,15 @@ fn behaviour(target: &Target) {
             .delivered
     );
 
+    let mark = mark();
+    // `$` in the pattern and the brackets keep it from matching the shell that searches.
+    let search = format!("pgrep -f 'sleep 424[23][.]{mark}$' > /dev/null");
     let process = exec
-        .start(script("sleep 4242 & sleep 4243"))
+        .start(script(&format!("sleep 4242.{mark} & sleep 4243.{mark}")))
         .expect("the sleepers start");
     std::thread::sleep(Duration::from_millis(500));
+    let (_, _, here) = run(&*exec, script(&search));
+    assert_eq!(here.code, Some(0), "the search finds the sleepers");
     let started = Instant::now();
     let exit = process.kill().expect("a kill");
     assert!(
@@ -260,7 +274,7 @@ fn behaviour(target: &Target) {
     );
     assert!(exit.code.is_some() || exit.signal.is_some(), "{exit:?}");
     assert_eq!(process.kill().expect("a second kill"), exit);
-    let (_, _, left) = run(&*exec, script("pgrep -f 'sleep 424[23]' > /dev/null"));
+    let (_, _, left) = run(&*exec, script(&search));
     assert_eq!(
         left.code,
         Some(1),
