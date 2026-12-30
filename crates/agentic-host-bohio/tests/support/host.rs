@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use bohio::access::Sources;
 use bohio::config::{ListenConfig, NodeConfig};
 use bohio::listen::Listening;
 use bohio::node::{MemoryGrants, MemoryKeys, Node};
@@ -39,15 +40,26 @@ impl Host {
         Self::start_as(config, identity, "tcp://127.0.0.1:0")
     }
 
+    /// As [`Host::start`], serving from `sources`.
+    pub fn start_serving(config: NodeConfig, sources: Sources) -> Self {
+        let identity = Identity::generate(Method::DEFAULT).expect("an identity");
+        Self::serve(config, identity, "tcp://127.0.0.1:0", sources)
+    }
+
     /// A node with `config` that proves itself as `identity` and listens at `endpoint`.
     pub fn start_as(config: NodeConfig, identity: Identity, endpoint: &str) -> Self {
+        Self::serve(config, identity, endpoint, Sources::default())
+    }
+
+    fn serve(config: NodeConfig, identity: Identity, endpoint: &str, sources: Sources) -> Self {
         let id = identity.peer_id();
         let keys = Arc::new(MemoryKeys::new());
         let grants = Arc::new(MemoryGrants::new());
         let node = Arc::new(
             Node::new(config.clone(), identity, keys.clone(), grants.clone())
                 .expect("the node is built")
-                .with_path(std::env::var_os("PATH").unwrap_or_default()),
+                .with_path(std::env::var_os("PATH").unwrap_or_default())
+                .with_sources(sources),
         );
         let entry = ListenConfig {
             endpoint: endpoint.to_owned(),
@@ -102,6 +114,11 @@ impl Host {
     /// As [`Host::link`], with the link settings `settings`.
     pub fn link_with(&self, grant: Grant, settings: &Settings) -> Connection {
         let identity = Identity::generate(Method::DEFAULT).expect("an identity");
+        self.link_as(identity, grant, settings)
+    }
+
+    /// As [`Host::link_with`], for the peer `identity`, whose grant [`Host::accept`] may change afterwards.
+    pub fn link_as(&self, identity: Identity, grant: Grant, settings: &Settings) -> Connection {
         self.accept(identity.peer_id(), grant);
         let proof = Proof::builder(identity)
             .responders(Trust::pinned([self.id]))

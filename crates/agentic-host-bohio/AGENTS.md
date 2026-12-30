@@ -149,7 +149,14 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
   digits), `allow` `info`, `fs.read`, `fs.write`, `exec`, `shell`, `command` `bohio peer approve CLIENT --allow info,fs.read,fs.write,exec,shell`,
   and `detail` is built from them (English only: this crate has no words tables). Absent over `Node::over`, which holds no key. `os`, `arch`,
   `shells` and the parts come from the node's `info`; `local` is `false`; `home` and `cwd` are the settings'; `spawner` is set
-  when the node runs programs. **What the peer's grant lacks is not in `info`**: it is refused when used (`denied`).
+  when `exec` is.
+- **The grant.** `exec`, `files` and `terminal` are there when the node serves the part and this peer's grant reaches the source
+  this environment uses (`exec_source`, `files_source`, else the node's default): the node lists the sources a grant reaches in
+  `info.access`, read from the grant as it is at every `info`. `describe`, `spawner`, `start`, `open_dir` and `open_terminal`
+  each ask `info` again, so a grant that changed is seen by the next call; a handed-out spawner keeps the parts it was made
+  with. A part that is not there refuses with status `UNSUPPORTED` and, for a grant, the word `denied` and the permission it
+  lacks. **`info` does not tell `fs.read` from `fs.write`**: with one of them files are described, and what the other needs is
+  `denied` when used.
 - **Offers and lacks.** Exec offers `start`, `stdin`, `stderr`, `cwd`, `env`, `kill_tree`, `exit_status`, `shell` (when the
   node found a shell) and `signals` (when the node lists any); it lacks `listed` and `x11_forward`. Files offer `read`,
   `write`, `set_times`, `set_readonly`, `atomic_replace`, `list_stats`, and `symlink`, `set_mode`, `posix_paths` where the
@@ -215,5 +222,6 @@ native, ssh and serial settings are Bohío's and take `bohio_api::Interval`; `No
 - `tests/node.rs`: the environment and terminal suites over memory channels to Bohío's engines in the test process, and
   over loopback TCP to the `bohio serve` that `AGENTIC_HOST_TEST_BOHIO` names, with a test peers file and a client key made
   in a private directory. Unset: the serving tests are skipped, unless `AGENTIC_HOST_TEST_REQUIRE_BOHIO` is set.
+- `tests/opens.rs`: the limits on streams, and what `describe` says as the peer's grant changes.
 - `tests/redial.rs`: a node restarted between two calls of an environment that dials it, with a command first, a directory
   first and nine calls at once; each call has a time limit.

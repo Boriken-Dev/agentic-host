@@ -223,17 +223,7 @@ fn a_nodes_serial_line_is_a_terminals_break_settings_notices_and_ending() {
         console: true,
     })
     .expect("the fake console");
-    let mut facts = info();
-    let mut source = bohio_proto::info::SourceEntry::default();
-    source.name = "test".to_owned();
-    source.default = true;
-    source.available = true;
-    source.offers = vec![
-        vocab::terminal::BREAK.to_owned(),
-        vocab::terminal::LINE.to_owned(),
-    ];
-    facts.access.terminal = vec![source];
-    let link = Link::new(Grant::allowing(GRANT), facts).with_terminal(Arc::new(Console(console)));
+    let link = Link::new(Grant::allowing(GRANT), info()).with_terminal(Arc::new(Console(console)));
     let node = Node::over(Arc::new(link), NodeSettings::default()).expect("an environment");
     let offered = node
         .describe()

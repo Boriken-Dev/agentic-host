@@ -165,9 +165,14 @@ impl Open for Link {
                     };
                     match name.as_str() {
                         protocol::CONTROL => {
+                            // As the node does when it reads a grant: the defaults need no naming.
+                            let defaults = ["native", "test"];
+                            let access = |grant: &Grant| {
+                                sources.info(&grant.clone().with_default_sources(defaults))
+                            };
                             let context = control::Context {
                                 gui: None,
-                                access: None,
+                                access: Some(control::AccessProbe(&access)),
                                 files: None,
                                 filesystem: context,
                                 info: &info,

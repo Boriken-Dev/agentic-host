@@ -100,6 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `agentic-host-bohio`: the `node` provider describes programs, files, terminals and the spawner when this peer's grant reaches
+  them, asked at every `describe`; a peer with `info` alone was told all of them were there. A part that is not described
+  refuses as `denied`, with status `UNSUPPORTED` and the permission the grant lacks.
 - `agentic-host-bohio`: the `node` provider dials a node again whichever call comes first after the node was restarted. A program,
   a directory, a terminal or a `call` asked for before `describe` waited for ever, holding every later call on that
   environment.

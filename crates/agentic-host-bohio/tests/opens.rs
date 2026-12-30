@@ -220,3 +220,94 @@ fn the_retry_is_what_makes_room_a_live_stream_holds_wait_and_without_it_the_prog
         error.message()
     );
 }
+
+/// The parts an environment describes: programs, a spawner, files and terminals.
+fn parts(node: &Node) -> [bool; 4] {
+    let described = node.describe().expect("described");
+    assert_eq!(described.state, agentic_host::environment::State::Ready);
+    [
+        described.exec.is_some(),
+        described.spawner.is_some(),
+        described.files.is_some(),
+        described.terminal.is_some(),
+    ]
+}
+
+#[test]
+fn a_node_describes_what_it_grants_this_peer_and_asks_the_grant_each_time() {
+    use agentic_host::contract::{self, ContractSettings};
+    use cabuya::auth::{Identity, Method};
+
+    let host = Host::start(NodeConfig::default());
+    let identity = Identity::generate(Method::DEFAULT).expect("an identity");
+    let peer = identity.peer_id();
+    let link = host.link_as(
+        identity,
+        Grant::allowing([Permission::Info]),
+        &Settings::default(),
+    );
+    let node = Node::over(Arc::new(link), NodeSettings::default()).expect("an environment");
+    assert_eq!(parts(&node), [false; 4], "a grant of `info` alone");
+    // Each part it does not describe refuses as the suite asks.
+    contract::environment(
+        &node,
+        Some(&quick()),
+        Some("."),
+        &ContractSettings::default(),
+    );
+    for error in [
+        node.start(quick()).map(drop).expect_err("no programs"),
+        node.spawner().map(drop).expect_err("no spawner"),
+        node.open_dir(".").map(drop).expect_err("no files"),
+        node.open_terminal(agentic_host::model::TerminalOpen::default())
+            .map(drop)
+            .expect_err("no terminals"),
+    ] {
+        assert_eq!(error.status, Status::GUATIAO_ERR_UNSUPPORTED);
+        assert_eq!(
+            agentic_host::files::failure_kind(&error),
+            Some(agentic_host::files::word::DENIED)
+        );
+        assert!(error.message().contains("grant"), "{}", error.message());
+    }
+
+    // The link stays; the node's operator changes the grant.
+    for (allowed, described) in [
+        (Permission::Exec, [true, true, false, false]),
+        (Permission::FsRead, [false, false, true, false]),
+        (Permission::FsWrite, [false, false, true, false]),
+        (Permission::Shell, [false, false, false, true]),
+    ] {
+        host.accept(peer, Grant::allowing([Permission::Info, allowed]));
+        assert_eq!(parts(&node), described, "{allowed:?}");
+    }
+    host.accept(peer, Grant::allowing(GRANT));
+    assert_eq!(parts(&node), [true; 4]);
+    let spawner = node.spawner().expect("a spawner");
+    assert!(spawner.describe().expect("described").terminal);
+    host.accept(peer, Grant::allowing([Permission::Info, Permission::Exec]));
+    let spawner = node.spawner().expect("a spawner");
+    assert!(
+        !spawner.describe().expect("described").terminal,
+        "a spawner has the terminals the grant reaches"
+    );
+}
+
+#[test]
+fn a_part_the_node_does_not_serve_is_unsupported_and_not_denied() {
+    use agentic_host::files::{failure_kind, word};
+
+    let mut config = NodeConfig::default();
+    config.execution.enabled = false;
+    config.filesystem.enabled = false;
+    config.shell.enabled = false;
+    let (_host, node) = node(config, &Settings::default(), GRANT, NodeSettings::default());
+    assert_eq!(parts(&node), [false; 4]);
+    for error in [
+        node.start(quick()).map(drop).expect_err("no programs"),
+        node.open_dir(".").map(drop).expect_err("no files"),
+    ] {
+        assert_eq!(error.status, Status::GUATIAO_ERR_UNSUPPORTED);
+        assert_eq!(failure_kind(&error), Some(word::UNSUPPORTED), "{error:?}");
+    }
+}
