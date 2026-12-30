@@ -17,8 +17,9 @@ use agentic_host::guatiao::{FromValue, Schema, Status, ToValue};
 pub struct NodeSettings {
     /// What the environment is called in a host's list. Default: the endpoint.
     pub title: Option<String>,
-    /// Where the node listens, as `bohio remote` writes it: `tcp://host:port`, `pipe://NAME`, `ws://`, `wss://`,
-    /// `webtransport://`, `serial://` or `stdio://PROGRAM ARG...`. Required to build the provider.
+    /// Where the node listens, as `bohio remote` writes it: `tcp://host:port`, `pipe://NAME`, `ws://`, `wss://` or
+    /// `webtransport://`. Required to build the provider. `serial://` (a device of this machine) and `stdio://` (a
+    /// program started on it) are not dialed: a node's address may come from somebody else.
     pub endpoint: Option<String>,
     /// The node's id (`sha256:` and 64 hex digits, what `bohio serve` prints as its host id). Only this key is
     /// accepted as the node's. Required unless `unpinned` is set.

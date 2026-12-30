@@ -14,7 +14,7 @@ use agentic_host::path::{Rules, Syntax};
 use agentic_host::unavailable;
 use bohio_client::connect::Connection;
 use bohio_client::control::Control;
-use bohio_client::dial::{Endpoint, ServerTrust};
+use bohio_client::dial::{Address, Opening};
 use bohio_client::fs::Fs;
 use bohio_client::link::Settings as LinkSettings;
 use bohio_client::{Error, Open, Sourced};
@@ -83,8 +83,8 @@ pub(crate) fn lacks_info(client: &str) -> String {
 
 /// How to make the link again.
 struct Dialer {
-    endpoint: Endpoint,
-    trust: ServerTrust,
+    address: Address,
+    opening: Opening,
     identity: std::path::PathBuf,
     server: Option<PeerId>,
     settings: LinkSettings,
@@ -154,8 +154,9 @@ impl Core {
     pub(crate) fn dialing(settings: NodeSettings) -> Result<Self, ProviderError> {
         settings.check_reach()?;
         let text = settings.endpoint.as_deref().unwrap_or_default();
-        let endpoint = Endpoint::parse(text)
-            .map_err(|error| refuse(format!("endpoint `{text}` is not an endpoint: {error}")))?;
+        // The text is not quoted: it can hold a password.
+        let address = Address::parse(text)
+            .map_err(|error| refuse(format!("endpoint is not an address: {error}")))?;
         let server = settings
             .server
             .as_deref()
@@ -168,21 +169,24 @@ impl Core {
         if settings.unpinned {
             tracing::warn!("non-default: the node's key is not pinned (unpinned = true)");
         }
-        let mut trust = ServerTrust::default();
-        trust.ca_files = settings.ca_files.iter().map(Into::into).collect();
+        let link = LinkSettings::default();
+        // Not `opening_all`: the settings may come from somebody else, so no device is opened and no program started.
+        let mut opening = link.opening();
+        opening.within = settings.connect_timeout.get();
+        opening.trust.roots = settings.ca_files.iter().map(Into::into).collect();
         for pin in &settings.pins {
-            trust.pin(pin).map_err(|error| {
+            opening.trust.pin(pin).map_err(|error| {
                 refuse(format!("pins: `{pin}` is not a certificate hash: {error}"))
             })?;
         }
         let identity = settings.identity.clone().unwrap_or_default().into();
         Ok(Self {
             source: Source::Dial(Box::new(Dialer {
-                endpoint,
-                trust,
+                address,
+                opening,
                 identity,
                 server,
-                settings: LinkSettings::default(),
+                settings: link,
                 state: Mutex::new(DialState::default()),
             })),
             settings,
@@ -249,15 +253,11 @@ impl Core {
             .build()
             .map_err(|error| down(format!("the proof cannot be built: {error}")))?;
         let timeout = self.settings.connect_timeout.get();
-        let channel = dialer
-            .endpoint
-            .dial_with(timeout, &dialer.settings, &dialer.trust)
-            .map_err(|error| down(format!("{} does not answer: {error}", dialer.endpoint)))?;
         let waiting = || Unreachable::Waiting {
             text: not_accepted(&client),
             client: Some(client.clone()),
         };
-        match Connection::over(channel, &proof, &dialer.settings) {
+        match Connection::connect(&dialer.address, &dialer.opening, &proof, &dialer.settings) {
             Ok(connection) => {
                 // A node that does not know this key lets the proof finish and then ends the link: ask once, which
                 // needs no permission, to tell that from a link that is up.
@@ -267,6 +267,10 @@ impl Core {
                     Err(Error::Closed | Error::Transport(_) | Error::Link(_)) => Err(waiting()),
                     _ => Ok(Arc::new(connection)),
                 }
+            }
+            // Nothing was reached, so nothing refused this key.
+            Err(error @ Error::Unreached(_)) => {
+                Err(down(format!("{} does not answer: {error}", dialer.address)))
             }
             Err(Error::Transport(_)) => Err(waiting()),
             Err(error) => Err(down(format!("the link could not be made: {error}"))),

@@ -15,10 +15,10 @@ use std::time::Duration;
 
 use bohio::access::Sources;
 use bohio::config::{ListenConfig, NodeConfig};
-use bohio::listen::Listening;
 use bohio::node::{MemoryGrants, MemoryKeys, Node};
 use bohio::policy::Grant;
 use bohio_client::connect::Connection;
+use bohio_client::dial::Address;
 use bohio_client::link::Settings;
 use cabuya::auth::{Identity, Method, Proof, Trust};
 use coqui_peer::PeerId;
@@ -65,9 +65,10 @@ impl Host {
             endpoint: endpoint.to_owned(),
             ..ListenConfig::default()
         };
-        let (listening, bound) =
-            Listening::bind(&entry, &config.link.settings()).expect("the listener binds");
-        let address: SocketAddr = bound
+        let listener =
+            bohio::listen::bind(&entry, &config.link.settings(), None).expect("the listener binds");
+        let address: SocketAddr = listener
+            .address()
             .to_string()
             .strip_prefix("tcp://")
             .expect("a tcp endpoint")
@@ -77,7 +78,7 @@ impl Host {
         let thread = thread::spawn({
             let stop = Arc::clone(&stop);
             move || {
-                let _ = node.serve_listening(&listening, &stop);
+                let _ = node.serve_listening(&listener, &stop);
             }
         });
         Self {
@@ -124,8 +125,10 @@ impl Host {
             .responders(Trust::pinned([self.id]))
             .build()
             .expect("a proof");
-        Connection::connect_tcp(self.address, Duration::from_secs(10), &proof, settings)
-            .expect("the link is up")
+        let address = Address::parse(&self.endpoint()).expect("an address");
+        let mut opening = settings.opening();
+        opening.within = Duration::from_secs(10);
+        Connection::connect(&address, &opening, &proof, settings).expect("the link is up")
     }
 }
 

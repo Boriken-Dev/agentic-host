@@ -138,10 +138,11 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
 
 `Environment` methods: `describe`, `spawner`, `start`, `open_dir`, `open_terminal`, `call`. Every method blocks.
 
-- **Link.** Built from settings the environment dials on first use (`Endpoint::dial_with`, then `Connection::over` with a
-  proof that pins the node's id, or accepts any key under `unpinned`), keeps the connection while it is up and makes another
-  on the next use after it ended, no sooner than `reconnect_after` after a failure. With `over`, the host's link is used as
-  it is; once it ended every call is `GONE` (`bohio_client::keep::Relink` gives a link that is made again).
+- **Link.** Built from settings the environment dials on first use (`Connection::connect` with `Settings::opening`, within
+  `connect_timeout`, and a proof that pins the node's id, or accepts any key under `unpinned`), keeps the connection while
+  it is up and makes another on the next use after it ended, no sooner than `reconnect_after` after a failure. A node's name
+  is resolved at each dial and each of its addresses tried. With `over`, the host's link is used as it is; once it ended, or
+  where it did not reach the node, a call is `GONE` (`bohio_client::keep::Relink` gives a link that is made again).
 - **`describe`.** `state` is `Ready` when the node answered `info`; `Down` with `detail` when nothing answers or the
   transport failed; `Waiting` with `detail` when the node ended the link before the proof was done (it does not accept this
   client's key yet, or the pinned id is not the one that answered) and when the peer's grant lacks `info`; then `approval`
@@ -190,7 +191,7 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
 | `NodeSettings` key | Default | Meaning |
 | --- | --- | --- |
 | `title` | the endpoint | the name `describe` reports |
-| `endpoint` | required to dial | `tcp://`, `pipe://`, `ws://`, `wss://`, `webtransport://`, `serial://`, `stdio://` as `bohio remote` writes it |
+| `endpoint` | required to dial | `tcp://`, `pipe://` (or `unix://`), `ws://`, `wss://`, `webtransport://` as `bohio remote` writes it. `serial://` and `stdio://` are not dialed: one opens a device of this machine, the other starts a program |
 | `server` | required unless `unpinned` | the node's id, `sha256:` and 64 hex digits |
 | `unpinned` | `false` | accept whatever key the node proves, with no pin; off the default, logged `non-default:` |
 | `identity` | required to dial | the file that holds this client's key, made when absent (a path, never the key) |

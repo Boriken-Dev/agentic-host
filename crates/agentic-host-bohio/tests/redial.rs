@@ -139,6 +139,30 @@ fn within(what: &str, work: impl FnOnce() + Send + 'static) {
 }
 
 #[test]
+fn a_node_that_is_not_there_is_down_and_one_that_ends_the_link_is_waiting() {
+    let mut machine = Restarted::new();
+    // Dropping the node ends it: nothing listens where the environment dials.
+    let endpoint = machine.host.take().expect("a running node").endpoint();
+    let described = machine.node.describe().expect("described");
+    assert_eq!(described.state, State::Down, "{:?}", described.detail);
+    assert!(described.approval.is_none());
+    let words = described.detail.expect("words");
+    assert!(words.contains("does not answer"), "{words}");
+
+    // A node is there again, and has never been told of this key. It is dialed once `reconnect_after` has passed.
+    let host = Host::start_as(
+        NodeConfig::default(),
+        Restarted::key(&machine.dir, "node.key"),
+        &endpoint,
+    );
+    thread::sleep(Duration::from_millis(200));
+    let described = machine.node.describe().expect("described");
+    assert_eq!(described.state, State::Waiting, "{:?}", described.detail);
+    assert!(described.approval.is_some());
+    drop(host);
+}
+
+#[test]
 fn a_command_is_the_first_call_after_the_node_was_restarted() {
     let mut machine = Restarted::new();
     within("the first command", machine.ask(Kind::Command));
