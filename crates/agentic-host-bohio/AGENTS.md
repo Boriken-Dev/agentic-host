@@ -171,9 +171,17 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
   `spawner()` is an `agentic_host::exec_spawner::ExecSpawner` over the same programs (`ends_with_host`, a terminal when the
   node opens terminals, files when `state_dir` is set).
 - **Files.** `open_dir(path)` takes an absolute path of the node in its own syntax. Names below a handle are folded by
-  `agentic_host::path::Rules` (`..` may not pass the handle: `outside_root`). `read_at` asks for `read_ahead` more and keeps
-  the last answer (stale after another writer's change); `write_at` is one write stream; the node's `bad_request` and `io`
-  answers are told apart by its wording.
+  `agentic_host::path::Rules` (`..` may not pass the handle: `outside_root`). The node's `bad_request` and `io` answers are told
+  apart by its wording.
+- **An open file.** A read or write at a place of its own is one stream that ends before the call answers; a read asks for
+  `read_ahead` more and keeps it. A read or write that goes on where the last one ended opens a stream that stays open for the
+  calls after it, so a copy in order is two or three streams whatever its pieces are. One elsewhere closes it. `write_at`
+  answers once the node says the bytes are in the file, on either stream, so its error is the write's own and dropping the
+  handle has none to tell; dropping it ends the streams and waits (`call_timeout` at most) until the node has closed the file.
+  A handle's write is seen by its next read. Bytes read ahead (held, or on their way on the open stream: as many as the link's
+  receive window, 1 MiB by default) go stale after another writer's change. A stream the node ended for being idle
+  (`[filesystem] idle_timeout`) is opened again without a word; an append does so when the last one is a second old, and is an
+  error, never sent twice, when the stream breaks sooner. An open stream reads under the grant it was opened with.
 - **Terminals.** `open_terminal` opens a shell session; with no program the node's first shell runs. `notices` are the node's
   (the newest 64 are kept until asked). `send_break`, `line` and `set_line` wait `kill_wait` (past the Break's own time) for the
   node's answer. `ending` is what the node says (nothing for a program that just ended); else `closed` after `kill`; else
@@ -195,10 +203,11 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
 | `call_timeout` | `30s` | a control call, a directory call, a listing; not zero |
 | `transfer_timeout` | `5m` | a file read or write; not zero |
 | `start_timeout` | `30s` | a program or terminal starting or being refused; not zero |
-| `open_retry` | `10s` | how long a program, terminal or file stream that the link or the node had no room for (the link holds as many streams as it allows; the node is over `max_pending_opens`, `max_streams`, `max_per_protocol` or `max_opens_per_minute`) is asked for again, the pause growing from 50 ms to 1 s; a refusal for any other reason, a grant included, is final at once, and so is `NoProgress` after a stream opened (a program may already run: "the node did not answer", not `BUSY`); `0s` asks once. What stays is `BUSY`, "no room for another stream", never `denied` or "the link is down" |
+| `open_retry` | `10s` | how long a program, terminal or file stream that the link or the node had no room for (the link holds as many streams as it allows; the node is over `max_pending_opens`, `max_streams`, `max_per_protocol` or `max_opens_per_minute`) is asked for again, the pause growing from 50 ms to 1 s; a refusal for any other reason, a grant included, is final at once, and so is `NoProgress` after a stream opened (a program may already run: "the node did not answer", not `BUSY`); `0s` asks once. What stays is `BUSY`, "no room for another stream", never `denied` or "the link is down". Before each new try the streams that file handles only keep are closed; a file stream the node refuses for its `max_transfers` is asked for again only when there was one to close |
 | `kill_wait` | `5s` | `kill`, `signal`, `send_break`, `line` and `set_line` waiting for the node's answer |
 | `queue_chunks` | `16` | output chunks held ahead of the reader; at least 1 |
-| `read_ahead` | `65536` | bytes a read asks for beyond what the caller wants; `0` asks for exactly that |
+| `read_ahead` | `65536` | bytes a read asks for beyond what the caller wants; `0` asks for exactly that, a stream for each read |
+| `kept_streams` | `8` | the most file handles that keep a stream open for their next call; past it the least recently used one's is closed. Each takes one of the node's transfers (`max_transfers_per_peer`, 16) and one of the link's streams. `0` keeps none: a stream for each read and write |
 | `list_page` | `256` | entries one listing request asks for; at least 1 |
 
 ## The values each contract keeps
@@ -222,6 +231,9 @@ native, ssh and serial settings are Bohío's and take `bohio_api::Interval`; `No
 - `tests/node.rs`: the environment and terminal suites over memory channels to Bohío's engines in the test process, and
   over loopback TCP to the `bohio serve` that `AGENTIC_HOST_TEST_BOHIO` names, with a test peers file and a client key made
   in a private directory. Unset: the serving tests are skipped, unless `AGENTIC_HOST_TEST_REQUIRE_BOHIO` is set.
+- `tests/streams.rs`: what a file handle costs a node served in the test process and what it tells: the streams the node sees
+  for a copy, reads and writes elsewhere, mixed, by two handles and by threads, a full disk, a node that goes away, a dropped
+  handle, an idle stream, the two bounds on streams.
 - `tests/opens.rs`: the limits on streams, and what `describe` says as the peer's grant changes.
 - `tests/redial.rs`: a node restarted between two calls of an environment that dials it, with a command first, a directory
   first and nine calls at once; each call has a time limit.

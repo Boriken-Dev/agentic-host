@@ -100,6 +100,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `agentic-host-bohio`: a file handle of the `node` provider reads and writes over one stream while it goes on where its last
+  call ended. Each opened its own, so writing 100 MB in 64 KiB pieces was 1,600 streams and reading it 800, past the
+  node's 600 in a minute. `write_at` still answers once the node says the bytes are in the file, and a read or write
+  elsewhere in the file is a stream of its own as before. `NodeSettings::kept_streams` (default `8`) is the most handles that
+  keep a stream open, and `0` keeps none; they are closed when the link or the node has no room for another stream. Bytes on
+  their way on an open stream (1 MiB by default) go stale after another writer's change, as those of `read_ahead` do;
+  `read_ahead = 0` asks for each read anew. A read past the bytes held is short only at the end of the file.
 - `agentic-host-bohio`: the `node` provider describes programs, files, terminals and the spawner when this peer's grant reaches
   them, asked at every `describe`; a peer with `info` alone was told all of them were there. A part that is not described
   refuses as `denied`, with status `UNSUPPORTED` and the permission the grant lacks.

@@ -24,6 +24,8 @@ use coqui_peer::PeerId;
 use coqui_peer::storage::Folder;
 
 use crate::node::error::{link_lost, provider_error};
+use crate::node::handle::Kept;
+use crate::node::retry::{Watching, retried};
 use crate::node::settings::NodeSettings;
 
 /// Why the node cannot be used now.
@@ -107,6 +109,8 @@ pub(crate) struct Core {
     source: Source,
     info: Mutex<Option<Arc<Info>>>,
     fs: Mutex<Option<Arc<Fs>>>,
+    /// The file handles that keep a stream open between calls.
+    pub(crate) kept: Kept,
 }
 
 impl core::fmt::Debug for Core {
@@ -142,6 +146,7 @@ impl Core {
             source: Source::Held(link),
             info: Mutex::new(None),
             fs: Mutex::new(None),
+            kept: Kept::default(),
         }
     }
 
@@ -183,6 +188,7 @@ impl Core {
             settings,
             info: Mutex::new(None),
             fs: Mutex::new(None),
+            kept: Kept::default(),
         })
     }
 
@@ -289,6 +295,19 @@ impl Core {
             Some(name) => Arc::new(Sourced::shared(link, name.clone())),
             None => link,
         })
+    }
+
+    /// Opens a stream on `link` with `attempt`, asked for again for `open_retry` while there is no room for it. Streams
+    /// that file handles only keep for their next call make room first.
+    pub(crate) fn retried<T>(
+        &self,
+        link: &dyn Open,
+        attempt: impl FnMut(&Watching<'_>) -> Result<T, Error>,
+    ) -> Result<T, ProviderError> {
+        let make_room = || {
+            self.kept.release();
+        };
+        retried(link, self.settings.open_retry.get(), make_room, attempt)
     }
 
     /// The control stream held now, when it has not ended.

@@ -78,10 +78,18 @@ pub struct NodeSettings {
     /// nothing buffers without bound. At least 1. Default `16`.
     #[map(default = 16)]
     pub queue_chunks: u64,
-    /// Bytes a file read asks for beyond what the caller wants, kept for the next read at the following offset. `0`
-    /// asks for exactly what is wanted. The held bytes go stale when another writer changes the file. Default `65536`.
+    /// Bytes a file read asks for beyond what the caller wants, kept for the next read at the following offset; a read
+    /// that goes on after them asks for the rest of the file over one stream. Bytes held or on their way (as many as the
+    /// link's window) go stale when another writer changes the file. `0` asks for exactly what is wanted, a stream for each
+    /// read. Default `65536`.
     #[map(default = 65_536)]
     pub read_ahead: u64,
+    /// The most file handles that keep a stream open for their next read or write; past it the least recently used one's is
+    /// closed, and its next call opens another. Each takes one of the node's transfers (`[filesystem]
+    /// max_transfers_per_peer`) and one of the link's streams. `0` keeps none: every read and write is a stream of its own.
+    /// Default `8`.
+    #[map(default = 8)]
+    pub kept_streams: u64,
     /// Directory entries one listing request asks for at most. At least 1. Default `256`.
     #[map(default = 256)]
     pub list_page: u64,
@@ -111,6 +119,7 @@ impl Default for NodeSettings {
             kill_wait: Interval::from_secs(5),
             queue_chunks: 16,
             read_ahead: 65_536,
+            kept_streams: 8,
             list_page: 256,
         }
     }
