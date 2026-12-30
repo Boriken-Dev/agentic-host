@@ -191,7 +191,7 @@ pub use bohio_client;                    // agentic_host_bohio::node::bohio_clie
 | `NodeSettings` key | Default | Meaning |
 | --- | --- | --- |
 | `title` | the endpoint | the name `describe` reports |
-| `endpoint` | required to dial | `tcp://`, `pipe://` (or `unix://`), `ws://`, `wss://`, `webtransport://` as `bohio remote` writes it. `serial://` and `stdio://` are not dialed: one opens a device of this machine, the other starts a program |
+| `endpoint` | required to dial | `tcp://`, `pipe://` (or `unix://`), `ws://`, `wss://`, `webtransport://` as `bohio remote` writes it. `serial://` and `stdio://` are refused when the provider is built: one opens a device of this machine, the other starts a program |
 | `server` | required unless `unpinned` | the node's id, `sha256:` and 64 hex digits |
 | `unpinned` | `false` | accept whatever key the node proves, with no pin; off the default, logged `non-default:` |
 | `identity` | required to dial | the file that holds this client's key, made when absent (a path, never the key) |

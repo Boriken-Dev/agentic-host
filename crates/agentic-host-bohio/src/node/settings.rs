@@ -19,7 +19,7 @@ pub struct NodeSettings {
     pub title: Option<String>,
     /// Where the node listens, as `bohio remote` writes it: `tcp://host:port`, `pipe://NAME`, `ws://`, `wss://` or
     /// `webtransport://`. Required to build the provider. `serial://` (a device of this machine) and `stdio://` (a
-    /// program started on it) are not dialed: a node's address may come from somebody else.
+    /// program started on it) are refused: a node's address may come from somebody else.
     pub endpoint: Option<String>,
     /// The node's id (`sha256:` and 64 hex digits, what `bohio serve` prints as its host id). Only this key is
     /// accepted as the node's. Required unless `unpinned` is set.

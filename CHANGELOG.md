@@ -89,8 +89,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `bohio` at 1aa6bdbe, `guatiao` at 79c9a64b, `cabuya` at 958a0b4f and `coqui-peer` at 5df8fa7f; `coqui-transport` stays
   at c8b38297. Bohío's client, which `agentic-host-bohio` offers again as `node::bohio_client`, dials `cabuya::address`
   addresses now (`dial::Address`, `dial::Opening`, `Error::Unreached`).
-- **Breaking:** `agentic-host-bohio`: the `node` provider does not dial a `serial://` or `stdio://` endpoint. One opens a
-  device of this machine and the other starts a program, and the settings may come from somebody else.
+- **Breaking:** `agentic-host-bohio`: the `node` provider refuses a `serial://` or `stdio://` endpoint when it is built,
+  where it opened either before. One opens a device of this machine and the other starts a program, and the settings may
+  come from somebody else.
 - `agentic-host-bohio`: a node's name is resolved each time it is dialed, not when the provider is built, and each of its
   addresses is tried: a provider is built for a name that does not resolve and describes it as `Down`.
 - `bohio` at 4687d436, `guatiao` at 66e2cbd9, `cabuya` at 8ae5fbe8, `coqui-transport` at c8b38297 and `coqui-peer` at

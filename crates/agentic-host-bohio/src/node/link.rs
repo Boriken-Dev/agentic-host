@@ -172,6 +172,12 @@ impl Core {
         let link = LinkSettings::default();
         // Not `opening_all`: the settings may come from somebody else, so no device is opened and no program started.
         let mut opening = link.opening();
+        if !opening.carriers.has(address.carrier()) {
+            return Err(refuse(format!(
+                "endpoint: an address over `{}` is not dialed, as it opens a device or starts a program on this machine",
+                address.carrier()
+            )));
+        }
         opening.within = settings.connect_timeout.get();
         opening.trust.roots = settings.ca_files.iter().map(Into::into).collect();
         for pin in &settings.pins {
@@ -386,7 +392,26 @@ impl Core {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, client_key};
+    use super::{Core, NodeSettings, Path, client_key};
+
+    #[test]
+    fn a_serial_line_or_a_program_is_refused_when_the_provider_is_built() {
+        for endpoint in [
+            "serial://COM1",
+            "stdio://bohio serve --stdio --token=hidden",
+        ] {
+            let settings = NodeSettings {
+                endpoint: Some(endpoint.to_owned()),
+                identity: Some("client-identity".to_owned()),
+                unpinned: true,
+                ..NodeSettings::default()
+            };
+            let refused = Core::dialing(settings).expect_err(endpoint);
+            let words = refused.message();
+            assert!(words.contains("is not dialed"), "{words}");
+            assert!(!words.contains("hidden"), "{words}");
+        }
+    }
 
     /// The body of a key file agentic-host wrote at revision 9a5f6983, made for this test alone, and the id of the key.
     const KEY: &str = "MC4CAQAwBQYDK2VuBCIEIL0lnccmO28mzG7KCoZCU8Marbsl1zwDnWl6BCmdOpLq";
