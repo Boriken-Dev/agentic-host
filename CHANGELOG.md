@@ -86,7 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `bohio` at 02e35a6f, `guatiao` at 59714ff2, `cabuya` at 3a14c251, `coqui-peer` at 02f191f3 and `coqui-transport` at
+- `agentic-host-bohio`: as Bohío's now does, the `ssh` provider takes `connect_to` (`HOST:PORT` to connect to in place
+  of `host` and `port`, under whose names the host's key is still checked) and reads `known_hosts` as OpenSSH does.
+- `bohio` at e7e3f820, `guatiao` at 0f8ef9ac, `cabuya` at 3a14c251, `coqui-peer` at 02f191f3 and `coqui-transport` at
   294c3784. A `cabuya` link of this set was not tried against the one before: move both ends together. Bohío's client,
   which `agentic-host-bohio` offers again as `node::bohio_client`, dials `cabuya::address` addresses now
   (`dial::Address`, `dial::Opening`, `Error::Unreached`).
