@@ -14,7 +14,7 @@
 use std::time::{Duration, Instant};
 
 use agentic_host::contract::{self, ContractSettings};
-use agentic_host::exec::{READ_ENDED, READ_NONE, STDERR, STDOUT};
+use agentic_host::exec::{STDERR, STDOUT};
 use agentic_host::guatiao::ToValue;
 use agentic_host::guatiao::library::{Instance, Kind, Registry};
 use agentic_host::model::{EnvVar, ExecStart, TerminalExit};
@@ -772,6 +772,8 @@ fn a_program_that_ends_127_is_told_nothing_about_the_guard() {
 #[cfg(unix)]
 #[test]
 fn a_program_that_closes_standard_error_and_runs_on_does_not_hold_a_read() {
+    use agentic_host::exec::{READ_ENDED, READ_NONE};
+
     let mut target = stand_in_target("closes-stderr");
     target.settings.kill_wait = agentic_host::Interval::from_secs(10);
     let exec = built::<dyn ExecSource>(&target.settings);
