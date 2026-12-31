@@ -86,9 +86,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `bohio` at 1aa6bdbe, `guatiao` at 79c9a64b, `cabuya` at 958a0b4f and `coqui-peer` at 5df8fa7f; `coqui-transport` stays
-  at c8b38297. Bohío's client, which `agentic-host-bohio` offers again as `node::bohio_client`, dials `cabuya::address`
-  addresses now (`dial::Address`, `dial::Opening`, `Error::Unreached`).
+- `bohio` at 02e35a6f, `guatiao` at 59714ff2, `cabuya` at 3a14c251, `coqui-peer` at 02f191f3 and `coqui-transport` at
+  294c3784. A `cabuya` link of this set was not tried against the one before: move both ends together. Bohío's client,
+  which `agentic-host-bohio` offers again as `node::bohio_client`, dials `cabuya::address` addresses now
+  (`dial::Address`, `dial::Opening`, `Error::Unreached`).
 - **Breaking:** `agentic-host-bohio`: the `node` provider refuses a `serial://` or `stdio://` endpoint when it is built,
   where it opened either before. One opens a device of this machine and the other starts a program, and the settings may
   come from somebody else.
