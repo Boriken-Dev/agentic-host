@@ -7,7 +7,7 @@
 //!
 //! The real node is the `bohio` program `AGENTIC_HOST_TEST_BOHIO` names, built from the Bohío revision this crate pins
 //! (`cargo install --git https://github.com/Boriken-Dev/bohio --rev REV --no-default-features --features cli --locked
-//! bohio`). Unset, those tests say so and pass, unless `AGENTIC_HOST_TEST_REQUIRE_BOHIO` is set.
+//! bohio`). Those tests are ignored: `-- --ignored` runs them.
 //!
 //! Every wait has a deadline, the child is killed when its handle drops, and every directory is private and temporary.
 
@@ -51,19 +51,9 @@ fn private_tempdir() -> tempfile::TempDir {
     dir
 }
 
-/// The `bohio` program a serving test runs, or why there is none.
-fn bohio_program() -> Option<String> {
-    match std::env::var("AGENTIC_HOST_TEST_BOHIO") {
-        Ok(path) if !path.is_empty() => Some(path),
-        _ => {
-            assert!(
-                std::env::var_os("AGENTIC_HOST_TEST_REQUIRE_BOHIO").is_none(),
-                "AGENTIC_HOST_TEST_BOHIO names no bohio program"
-            );
-            eprintln!("SKIPPED: AGENTIC_HOST_TEST_BOHIO names no bohio program to serve");
-            None
-        }
-    }
+/// The `bohio` program a serving test runs.
+fn bohio_program() -> String {
+    std::env::var("AGENTIC_HOST_TEST_BOHIO").expect("AGENTIC_HOST_TEST_BOHIO names a bohio program")
 }
 
 /// A wait long enough for any exchange on this machine, short enough to fail a hung test.
@@ -465,10 +455,9 @@ fn settings_for(serving: &Serving, identity: &Path) -> NodeSettings {
 }
 
 #[test]
+#[ignore = "a bohio program, named by AGENTIC_HOST_TEST_BOHIO"]
 fn an_environment_over_a_serving_node_passes_the_suites() {
-    let Some(program) = bohio_program() else {
-        return;
-    };
+    let program = bohio_program();
     let dir = private_tempdir();
     let root = dir.path().join("root");
     let files = root.join("files");
@@ -534,10 +523,9 @@ fn an_environment_over_a_serving_node_passes_the_suites() {
 }
 
 #[test]
+#[ignore = "a bohio program, named by AGENTIC_HOST_TEST_BOHIO"]
 fn an_unpinned_node_a_missing_key_and_a_refused_key_are_said_in_describe() {
-    let Some(program) = bohio_program() else {
-        return;
-    };
+    let program = bohio_program();
     let dir = private_tempdir();
     let root = dir.path().join("root");
     std::fs::create_dir_all(&root).expect("a directory");

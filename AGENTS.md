@@ -44,8 +44,8 @@ Each provider's tests run the suites against a stand-in of its client (a script)
 The bridge's tests against real servers skip unless the server is there: a private `sshd` (Linux, or WSL on Windows),
 `socat` for the serial line, and a `bohio` program for the node, named by `AGENTIC_HOST_TEST_BOHIO` (built from the
 pinned Bohío revision: `cargo install --git https://github.com/Boriken-Dev/bohio --rev REV --no-default-features
---features cli --locked --root DIR bohio`). `AGENTIC_HOST_TEST_REQUIRE_SSHD=1` and `AGENTIC_HOST_TEST_REQUIRE_BOHIO=1`
-make a missing one a failure.
+--features cli --locked --root DIR bohio`; those tests are ignored, `-- --ignored` runs them).
+`AGENTIC_HOST_TEST_REQUIRE_SSHD=1` makes a missing `sshd` a failure.
 
 ## Rules
 
