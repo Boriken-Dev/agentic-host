@@ -25,12 +25,12 @@ libc = "0.2"
 windows-sys = "0.61"
 tempfile = "3"
 # Bohío's providers and its client, which `agentic-host-bohio` offers on the host kinds; one revision for every crate of it.
-bohio = { git = "https://github.com/Boriken-Dev/bohio", rev = "54a72a851aa341371834390cf52b7d582a2051f4", default-features = false }
-bohio-api = { git = "https://github.com/Boriken-Dev/bohio", rev = "54a72a851aa341371834390cf52b7d582a2051f4" }
-bohio-client = { git = "https://github.com/Boriken-Dev/bohio", rev = "54a72a851aa341371834390cf52b7d582a2051f4" }
-bohio-proto = { git = "https://github.com/Boriken-Dev/bohio", rev = "54a72a851aa341371834390cf52b7d582a2051f4" }
-bohio-ssh = { git = "https://github.com/Boriken-Dev/bohio", rev = "54a72a851aa341371834390cf52b7d582a2051f4" }
-bohio-serial = { git = "https://github.com/Boriken-Dev/bohio", rev = "54a72a851aa341371834390cf52b7d582a2051f4" }
+bohio = { git = "https://github.com/Boriken-Dev/bohio", rev = "aa418db0d14a5fd756785e6fc2e4e471454016a5", default-features = false }
+bohio-api = { git = "https://github.com/Boriken-Dev/bohio", rev = "aa418db0d14a5fd756785e6fc2e4e471454016a5" }
+bohio-client = { git = "https://github.com/Boriken-Dev/bohio", rev = "aa418db0d14a5fd756785e6fc2e4e471454016a5" }
+bohio-proto = { git = "https://github.com/Boriken-Dev/bohio", rev = "aa418db0d14a5fd756785e6fc2e4e471454016a5" }
+bohio-ssh = { git = "https://github.com/Boriken-Dev/bohio", rev = "aa418db0d14a5fd756785e6fc2e4e471454016a5" }
+bohio-serial = { git = "https://github.com/Boriken-Dev/bohio", rev = "aa418db0d14a5fd756785e6fc2e4e471454016a5" }
 # The link a node is reached over, at the revisions Bohío names, so one copy of each builds.
 cabuya = { git = "https://github.com/Boriken-Dev/cabuya", rev = "3a14c251fb7bb125a6e805ab30acce9545238caf", features = ["sealed", "forward"] }
 coqui-peer = { git = "https://github.com/Boriken-Dev/coqui-peer", rev = "02f191f389a6f92e4cd000c18f2393216843b556", features = ["folder"] }
